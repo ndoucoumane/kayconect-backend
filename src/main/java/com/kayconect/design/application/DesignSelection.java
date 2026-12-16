@@ -6,6 +6,7 @@ import com.kayconect.design.config.DesignOverrides;
 import com.kayconect.design.config.DesignValidator;
 import com.kayconect.design.domain.DesignTemplate;
 import com.kayconect.design.domain.DesignTemplateVersion;
+import com.kayconect.design.domain.TemplateTier;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -20,19 +21,17 @@ import org.springframework.stereotype.Component;
 class DesignSelection {
 
     private final TemplateStore store;
-    private final TemplateAccessPolicy accessPolicy;
 
-    DesignSelection(TemplateStore store, TemplateAccessPolicy accessPolicy) {
+    DesignSelection(TemplateStore store) {
         this.store = store;
-        this.accessPolicy = accessPolicy;
     }
 
     /**
      * @param currentVersionId version actuellement épinglée, ou {@code null}
-     * @param actingUserId     utilisateur dont l'offre détermine l'accès aux modèles premium
+     * @param premiumAllowed   l'offre du titulaire du design (utilisateur ou organisation) inclut les modèles premium
      */
     DesignTemplateVersion select(UUID currentVersionId, String templateKey, DesignOverrides overrides,
-            boolean upgradeToLatest, UUID actingUserId) {
+            boolean upgradeToLatest, boolean premiumAllowed) {
         DesignTemplate template = store.requireByKey(templateKey);
         DesignTemplateVersion version = null;
         if (currentVersionId != null && !upgradeToLatest) {
@@ -45,7 +44,7 @@ class DesignSelection {
             if (!template.isSelectable()) {
                 throw unavailable();
             }
-            if (!accessPolicy.canUse(actingUserId, template.getTier())) {
+            if (template.getTier() == TemplateTier.PREMIUM && !premiumAllowed) {
                 throw new BusinessRuleException("TEMPLATE_PREMIUM", "Ce modèle est réservé aux offres premium.");
             }
             version = store.latestVersion(template);

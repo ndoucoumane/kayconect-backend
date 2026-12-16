@@ -1,6 +1,6 @@
 # ADR 0005 — Cartes de visite numériques et URL publique permanente
 
-- **Statut :** accepté
+- **Statut :** accepté (quota de cartes fixé par l'offre : ADR 0012)
 - **Date :** 2026-12-16
 
 ## Contexte

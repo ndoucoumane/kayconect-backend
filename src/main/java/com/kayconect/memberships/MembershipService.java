@@ -2,8 +2,11 @@ package com.kayconect.memberships;
 
 import com.kayconect.authorization.OrganizationRole;
 import com.kayconect.authorization.OrganizationRoleProvider;
+import com.kayconect.memberships.domain.InvitationStatus;
 import com.kayconect.memberships.domain.Membership;
+import com.kayconect.memberships.infrastructure.InvitationRepository;
 import com.kayconect.memberships.infrastructure.MembershipRepository;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -23,9 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class MembershipService implements OrganizationRoleProvider {
 
     private final MembershipRepository membershipRepository;
+    private final InvitationRepository invitationRepository;
+    private final Clock clock;
 
-    MembershipService(MembershipRepository membershipRepository) {
+    MembershipService(MembershipRepository membershipRepository, InvitationRepository invitationRepository, Clock clock) {
         this.membershipRepository = membershipRepository;
+        this.invitationRepository = invitationRepository;
+        this.clock = clock;
     }
 
     /**
@@ -36,6 +43,13 @@ public class MembershipService implements OrganizationRoleProvider {
     public MembershipView createOwnerMembership(UUID organizationId, UUID userId) {
         Membership membership = new Membership(organizationId, userId, OrganizationRole.ORGANIZATION_OWNER);
         return membershipRepository.save(membership).toView();
+    }
+
+    /** Sièges occupés : membres actifs et invitations en attente non expirées. */
+    public long countUsedSeats(UUID organizationId) {
+        return membershipRepository.countByOrganizationIdAndStatus(organizationId, MembershipStatus.ACTIVE)
+                + invitationRepository.countByOrganizationIdAndStatusAndExpiresAtAfter(
+                        organizationId, InvitationStatus.PENDING, clock.instant());
     }
 
     /** L'utilisateur est-il membre actif de l'organisation ? */

@@ -1,5 +1,6 @@
 package com.kayconect.analytics.application;
 
+import com.kayconect.analytics.AnalyticsHistoryPolicy;
 import com.kayconect.analytics.EventType;
 import com.kayconect.analytics.application.OrganizationAnalytics.CardPerformance;
 import com.kayconect.analytics.application.OrganizationAnalytics.CollaboratorPerformance;
@@ -38,22 +39,26 @@ public class OrganizationAnalyticsService {
     private final CardDirectory cardDirectory;
     private final AuthorizationService authorizationService;
     private final UserService userService;
+    private final AnalyticsHistoryPolicy historyPolicy;
     private final AnalyticsProperties properties;
     private final Clock clock;
 
     OrganizationAnalyticsService(AnalyticsQueries queries, CardDirectory cardDirectory,
-            AuthorizationService authorizationService, UserService userService, AnalyticsProperties properties, Clock clock) {
+            AuthorizationService authorizationService, UserService userService, AnalyticsHistoryPolicy historyPolicy,
+            AnalyticsProperties properties, Clock clock) {
         this.queries = queries;
         this.cardDirectory = cardDirectory;
         this.authorizationService = authorizationService;
         this.userService = userService;
+        this.historyPolicy = historyPolicy;
         this.properties = properties;
         this.clock = clock;
     }
 
     public OrganizationAnalytics forOrganization(UUID organizationId, LocalDate from, LocalDate to) {
         authorizationService.requirePermission(organizationId, Permission.ANALYTICS_READ);
-        StatsPeriod period = StatsPeriod.resolve(from, to, clock, properties);
+        StatsPeriod period = StatsPeriod.resolve(from, to, clock, properties,
+                historyPolicy.organizationHistoryDays(organizationId));
         List<CardReference> cards = cardDirectory.organizationCards(organizationId);
         Map<UUID, EventTotals> byCard = new HashMap<>();
         EventTotals totals = new EventTotals();

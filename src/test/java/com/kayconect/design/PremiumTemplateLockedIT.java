@@ -8,13 +8,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.kayconect.identity.UserSummary;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.context.TestPropertySource;
 
 /**
- * Avec les modèles premium fermés (comportement attendu avant abonnement), ils restent visibles
- * mais ne peuvent pas être choisis.
+ * Sur l'offre gratuite, les modèles premium restent visibles mais ne peuvent pas être choisis.
  */
-@TestPropertySource(properties = "kayconect.design.premium-open=false")
 class PremiumTemplateLockedIT extends DesignTestSupport {
 
     @Test

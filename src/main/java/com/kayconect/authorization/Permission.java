@@ -26,5 +26,7 @@ public enum Permission {
     /** Consulter et gérer tous les contacts d'entreprise, quel que soit leur collecteur. */
     CONTACTS_MANAGE,
     /** Consulter les statistiques de l'organisation, par carte et par collaborateur. */
-    ANALYTICS_READ
+    ANALYTICS_READ,
+    /** Consulter et gérer l'abonnement de l'organisation et ses paiements (propriétaires uniquement). */
+    BILLING_MANAGE
 }

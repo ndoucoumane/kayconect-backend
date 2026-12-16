@@ -12,7 +12,6 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("kayconect.profiles")
 public record ProfileProperties(
-        @Min(1) int maxPerUser,
         @Min(1) int maxDocuments,
         @NotNull DataSize maxPhotoSize,
         @NotNull DataSize maxDocumentSize) {

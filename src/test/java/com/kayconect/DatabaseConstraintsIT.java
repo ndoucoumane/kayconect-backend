@@ -168,6 +168,38 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
         insertEvent(cardId, "VIEW", null, hash, "SN");
     }
 
+    @Test
+    void subscriptionPaymentsAreConstrained() {
+        UUID userId = UUID.randomUUID();
+        insertUser(userId, "db-" + userId + "@kayconect.test");
+        UUID proId = jdbcTemplate.queryForObject("select id from plans where code = 'PRO'", UUID.class);
+
+        assertThatThrownBy(() -> insertPayment(userId, proId, 3000, 1000, 2500, "PENDING"))
+                .as("montant = prix - crédit").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertPayment(userId, proId, 3000, 0, 3000, "REFUNDED"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        insertPayment(userId, proId, 3000, 1000, 2000, "PENDING");
+        assertThatThrownBy(() -> insertPayment(userId, proId, 3000, 0, 3000, "PENDING"))
+                .as("une seule commande en attente par titulaire").isInstanceOf(DataIntegrityViolationException.class);
+        insertPayment(userId, proId, 3000, 0, 3000, "CANCELED");
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into plans (id, code, scope, free, per_seat, name, max_profiles, max_cards, premium_templates,
+                                   currency, available, display_order, created_at, updated_at, version)
+                values (?, 'FREE_BIS', 'PERSONAL', true, false, 'Bis', 1, 1, false, 'XOF', true, 99, now(), now(), 0)
+                """, UUID.randomUUID()))
+                .as("une seule offre gratuite par périmètre").isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void insertPayment(UUID userId, UUID planId, long price, long credit, long amount, String status) {
+        jdbcTemplate.update("""
+                insert into subscription_payments (id, reference, user_id, plan_id, billing_period, seats, kind, price,
+                    credit, amount, currency, status, provider, requested_by, expires_at, created_at, updated_at, version)
+                values (?, ?, ?, ?, 'MONTHLY', 1, 'NEW', ?, ?, ?, 'XOF', ?, 'MANUAL', ?, now(), now(), now(), 0)
+                """, UUID.randomUUID(), "KC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(), userId,
+                planId, price, credit, amount, status, userId);
+    }
+
     private void insertEvent(UUID cardId, String type, String source, String visitorHash, String country) {
         jdbcTemplate.update("""
                 insert into card_events (id, card_id, type, source, device_type, visitor_hash, duplicate, country_code, occurred_at)

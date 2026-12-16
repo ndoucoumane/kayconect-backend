@@ -2,7 +2,7 @@ package com.kayconect.design.application;
 
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.authorization.Permission;
-import com.kayconect.authorization.TenantContext;
+import com.kayconect.design.TemplateAccessPolicy;
 import com.kayconect.design.config.DesignOverrides;
 import com.kayconect.design.domain.DesignTemplateVersion;
 import com.kayconect.design.domain.OrganizationDesign;
@@ -23,13 +23,16 @@ public class OrganizationDesignService {
     private final DesignSelection selection;
     private final CardDesignService cardDesignService;
     private final AuthorizationService authorizationService;
+    private final TemplateAccessPolicy accessPolicy;
 
     OrganizationDesignService(OrganizationDesignRepository repository, DesignSelection selection,
-            CardDesignService cardDesignService, AuthorizationService authorizationService) {
+            CardDesignService cardDesignService, AuthorizationService authorizationService,
+            TemplateAccessPolicy accessPolicy) {
         this.repository = repository;
         this.selection = selection;
         this.cardDesignService = cardDesignService;
         this.authorizationService = authorizationService;
+        this.accessPolicy = accessPolicy;
     }
 
     public CardDesignView get(UUID organizationId) {
@@ -39,10 +42,10 @@ public class OrganizationDesignService {
 
     @Transactional
     public CardDesignView apply(UUID organizationId, String templateKey, DesignOverrides overrides, boolean upgradeToLatest) {
-        TenantContext context = authorizationService.requirePermission(organizationId, Permission.BRANDING_MANAGE);
+        authorizationService.requirePermission(organizationId, Permission.BRANDING_MANAGE);
         OrganizationDesign existing = repository.findByOrganizationId(organizationId).orElse(null);
         DesignTemplateVersion version = selection.select(existing == null ? null : existing.getTemplateVersionId(),
-                templateKey, overrides, upgradeToLatest, context.userId());
+                templateKey, overrides, upgradeToLatest, accessPolicy.premiumAllowedForOrganization(organizationId));
         DesignOverrides cleanOverrides = DesignSelection.clean(overrides);
         OrganizationDesign design = existing == null
                 ? new OrganizationDesign(organizationId, version.getId(), cleanOverrides)

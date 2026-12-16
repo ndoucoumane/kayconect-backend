@@ -27,6 +27,8 @@ public interface CardRepository extends JpaRepository<DigitalCard, UUID> {
 
     long countByOwnerUserIdAndStatusNot(UUID ownerUserId, CardStatus status);
 
+    long countByOwnerOrganizationIdAndStatusNot(UUID ownerOrganizationId, CardStatus status);
+
     @Query("""
             select c from DigitalCard c
             where c.ownerUserId = :ownerUserId
@@ -58,10 +60,10 @@ public interface CardRepository extends JpaRepository<DigitalCard, UUID> {
     List<DigitalCard> findByOwnerOrganizationIdAndHolderUserId(UUID organizationId, UUID holderUserId);
 
     /**
-     * Verrou transactionnel PostgreSQL propre aux cartes d'un utilisateur : sérialise créations,
-     * duplications et changements de carte principale.
+     * Verrou transactionnel PostgreSQL propre aux cartes d'un utilisateur ou d'une organisation :
+     * sérialise créations, duplications et changements de carte principale.
      */
-    @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended('cards:' || cast(:ownerUserId as text), 0))) l",
+    @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended('cards:' || cast(:ownerId as text), 0))) l",
             nativeQuery = true)
-    long lockOwner(@Param("ownerUserId") UUID ownerUserId);
+    long lockOwner(@Param("ownerId") UUID ownerId);
 }

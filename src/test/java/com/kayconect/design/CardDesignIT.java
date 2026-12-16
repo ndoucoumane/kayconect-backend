@@ -20,7 +20,7 @@ class CardDesignIT extends DesignTestSupport {
 
     @BeforeEach
     void createCard() throws Exception {
-        owner = createActiveUser();
+        owner = createProUser();
         card = publishedCard(owner);
     }
 
@@ -106,7 +106,7 @@ class CardDesignIT extends DesignTestSupport {
 
     @Test
     void anotherUsersCardDesignIsInaccessible() throws Exception {
-        UserSummary intruder = createActiveUser();
+        UserSummary intruder = createProUser();
         String id = card.get("id").asText();
 
         mockMvc.perform(get("/api/v1/cards/{id}/design", id).with(as(intruder))).andExpect(status().isNotFound());

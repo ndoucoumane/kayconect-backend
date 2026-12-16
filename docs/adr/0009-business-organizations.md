@@ -1,6 +1,6 @@
 # ADR 0009 — Fonctionnalités B2B : invitations, cartes d'entreprise, branding, équipes
 
-- **Statut :** accepté
+- **Statut :** accepté (sièges, profils et cartes d'entreprise limités par l'offre : ADR 0012)
 - **Date :** 2026-12-16
 
 ## Contexte

@@ -4,6 +4,7 @@ import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.cards.CardDirectory;
 import com.kayconect.cards.CardReference;
 import com.kayconect.common.exception.BusinessRuleException;
+import com.kayconect.design.TemplateAccessPolicy;
 import com.kayconect.design.config.DesignConfig;
 import com.kayconect.design.config.DesignOverrides;
 import com.kayconect.design.domain.CardDesign;
@@ -29,16 +30,18 @@ public class CardDesignService {
     private final DesignSelection selection;
     private final CardDirectory cardDirectory;
     private final AuthorizationService authorizationService;
+    private final TemplateAccessPolicy accessPolicy;
 
     CardDesignService(CardDesignRepository cardDesignRepository, OrganizationDesignRepository organizationDesignRepository,
             TemplateStore store, DesignSelection selection, CardDirectory cardDirectory,
-            AuthorizationService authorizationService) {
+            AuthorizationService authorizationService, TemplateAccessPolicy accessPolicy) {
         this.cardDesignRepository = cardDesignRepository;
         this.organizationDesignRepository = organizationDesignRepository;
         this.store = store;
         this.selection = selection;
         this.cardDirectory = cardDirectory;
         this.authorizationService = authorizationService;
+        this.accessPolicy = accessPolicy;
     }
 
     public CardDesignView get(UUID cardId) {
@@ -53,7 +56,8 @@ public class CardDesignService {
         CardReference card = requirePersonalAndEditable(cardId);
         CardDesign existing = cardDesignRepository.findByCardId(card.id()).orElse(null);
         DesignTemplateVersion version = selection.select(existing == null ? null : existing.getTemplateVersionId(),
-                templateKey, overrides, upgradeToLatest, authorizationService.personalContext().userId());
+                templateKey, overrides, upgradeToLatest,
+                accessPolicy.premiumAllowed(authorizationService.personalContext().userId()));
         DesignOverrides cleanOverrides = DesignSelection.clean(overrides);
         CardDesign design = existing == null ? new CardDesign(card.id(), version.getId(), cleanOverrides) : existing;
         design.apply(version.getId(), cleanOverrides);

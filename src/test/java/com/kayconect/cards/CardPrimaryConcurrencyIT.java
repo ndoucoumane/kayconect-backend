@@ -27,7 +27,7 @@ class CardPrimaryConcurrencyIT extends CardApiTestSupport {
 
     @RepeatedTest(3)
     void concurrentMakePrimaryLeavesExactlyOnePrimary() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         UUID profileId = createProfile(owner);
         List<JsonNode> cards = new ArrayList<>();
         for (int i = 0; i < 4; i++) {

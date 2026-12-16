@@ -21,7 +21,7 @@ class ProfileApiIT extends ProfileApiTestSupport {
 
     @Test
     void createsAProfileWithGeneratedSlugAndDefaultVisibility() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         Map<String, Object> body = new HashMap<>();
         body.put("firstName", "Aïssatou");
         body.put("lastName", "N'Diaye");
@@ -53,11 +53,11 @@ class ProfileApiIT extends ProfileApiTestSupport {
 
     @Test
     void explicitSlugIsValidatedAndUnique() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         String slug = "awa-" + UUID.randomUUID().toString().substring(0, 8);
         createProfile(owner, Map.of("slug", slug));
 
-        createProfileRequest(createActiveUser(), Map.of("firstName", "A", "lastName", "B", "slug", slug))
+        createProfileRequest(createProUser(), Map.of("firstName", "A", "lastName", "B", "slug", slug))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SLUG_ALREADY_USED"));
         createProfileRequest(owner, Map.of("firstName", "A", "lastName", "B", "slug", "admin"))
@@ -70,7 +70,7 @@ class ProfileApiIT extends ProfileApiTestSupport {
 
     @Test
     void numberOfProfilesIsLimitedPerUser() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         for (int i = 0; i < 3; i++) {
             createProfileId(owner);
         }
@@ -78,7 +78,7 @@ class ProfileApiIT extends ProfileApiTestSupport {
         createProfileRequest(owner, Map.of("firstName", "Awa", "lastName", "Diop"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("PROFILE_QUOTA_EXCEEDED"));
-        createProfileId(createActiveUser());
+        createProfileId(createProUser());
     }
 
     @Test
@@ -97,7 +97,7 @@ class ProfileApiIT extends ProfileApiTestSupport {
         body.put("website", "javascript:alert(1)");
         body.put("countryCode", "ZZ");
         body.put("bio", "x".repeat(2001));
-        createProfileRequest(createActiveUser(), body)
+        createProfileRequest(createProUser(), body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
                         "firstName", "lastName", "phone", "professionalEmail", "website", "countryCode", "bio")));
@@ -105,7 +105,7 @@ class ProfileApiIT extends ProfileApiTestSupport {
 
     @Test
     void updatesInformationAndVisibility() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         UUID profileId = createProfileId(owner);
 
         mockMvc.perform(put("/api/v1/profiles/{id}", profileId).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
@@ -120,7 +120,7 @@ class ProfileApiIT extends ProfileApiTestSupport {
 
     @Test
     void listsMyProfilesWithStatusFilter() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         UUID first = createProfileId(owner);
         UUID second = createProfileId(owner);
         mockMvc.perform(post("/api/v1/profiles/{id}/deactivate", second).with(as(owner)))
@@ -140,9 +140,9 @@ class ProfileApiIT extends ProfileApiTestSupport {
 
     @Test
     void slugCanBeChangedWhenAvailable() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         JsonNode profile = createProfile(owner, Map.of());
-        JsonNode other = createProfile(createActiveUser(), Map.of());
+        JsonNode other = createProfile(createProUser(), Map.of());
         String newSlug = "awa-pro-" + UUID.randomUUID().toString().substring(0, 6);
 
         availability(owner, newSlug).andExpect(jsonPath("$.available").value(true));

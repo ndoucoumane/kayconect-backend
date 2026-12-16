@@ -1,5 +1,6 @@
 package com.kayconect.analytics.application;
 
+import com.kayconect.analytics.AnalyticsHistoryPolicy;
 import com.kayconect.analytics.EventSource;
 import com.kayconect.analytics.EventType;
 import com.kayconect.analytics.application.CardAnalytics.Granularity;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -31,20 +33,22 @@ public class CardAnalyticsService {
 
     private final AnalyticsQueries queries;
     private final CardDirectory cardDirectory;
+    private final AnalyticsHistoryPolicy historyPolicy;
     private final AnalyticsProperties properties;
     private final Clock clock;
 
-    CardAnalyticsService(AnalyticsQueries queries, CardDirectory cardDirectory, AnalyticsProperties properties,
-            Clock clock) {
+    CardAnalyticsService(AnalyticsQueries queries, CardDirectory cardDirectory, AnalyticsHistoryPolicy historyPolicy,
+            AnalyticsProperties properties, Clock clock) {
         this.queries = queries;
         this.cardDirectory = cardDirectory;
+        this.historyPolicy = historyPolicy;
         this.properties = properties;
         this.clock = clock;
     }
 
     public CardAnalytics forCard(UUID cardId, LocalDate from, LocalDate to, Granularity granularity) {
         CardReference card = cardDirectory.requireStatisticsReadable(cardId);
-        StatsPeriod period = StatsPeriod.resolve(from, to, clock, properties);
+        StatsPeriod period = StatsPeriod.resolve(from, to, clock, properties, historyDays(card));
         List<DailyRow> rows = queries.daily(List.of(card.id()), period.from(), period.to());
 
         EventTotals totals = new EventTotals();
@@ -66,10 +70,16 @@ public class CardAnalyticsService {
         return new CardAnalytics(card.id(), period, granularity, totals, series, countries);
     }
 
+    private OptionalInt historyDays(CardReference card) {
+        return card.organizationOwned()
+                ? historyPolicy.organizationHistoryDays(card.ownerOrganizationId())
+                : historyPolicy.historyDays(card.ownerUserId());
+    }
+
     /** Statistiques de scans (contrat du lot 5). */
     public ScanStatistics scans(UUID cardId, LocalDate from, LocalDate to) {
         CardReference card = cardDirectory.requireStatisticsReadable(cardId);
-        StatsPeriod period = StatsPeriod.resolve(from, to, clock, properties);
+        StatsPeriod period = StatsPeriod.resolve(from, to, clock, properties, historyDays(card));
         Map<LocalDate, EventTotals> byDay = new TreeMap<>();
         EventTotals totals = new EventTotals();
         for (DailyRow row : queries.daily(List.of(card.id()), period.from(), period.to())) {

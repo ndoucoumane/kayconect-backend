@@ -1,0 +1,47 @@
+package com.kayconect.subscriptions.application;
+
+import com.kayconect.authorization.AuthorizationService;
+import com.kayconect.subscriptions.domain.Plan;
+import com.kayconect.subscriptions.domain.PlanScope;
+import com.kayconect.subscriptions.infrastructure.PlanRepository;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Catalogue des offres : consultation publique des offres disponibles, administration (SUPER_ADMIN)
+ * des libellés, limites et tarifs. Une modification s'applique aussitôt aux droits des abonnés ; le
+ * montant des commandes déjà passées ne change pas.
+ */
+@Service
+@Transactional(readOnly = true)
+public class PlanCatalogService {
+
+    private final PlanRepository planRepository;
+    private final AuthorizationService authorizationService;
+
+    PlanCatalogService(PlanRepository planRepository, AuthorizationService authorizationService) {
+        this.planRepository = planRepository;
+        this.authorizationService = authorizationService;
+    }
+
+    /** Offres disponibles (sans authentification), éventuellement d'un seul périmètre. */
+    public List<Plan> available(PlanScope scope) {
+        return planRepository.findByAvailableTrueOrderByScopeAscDisplayOrderAscCodeAsc().stream()
+                .filter(plan -> scope == null || plan.getScope() == scope)
+                .toList();
+    }
+
+    public List<Plan> listAll() {
+        authorizationService.platformContext();
+        return planRepository.findAllByOrderByScopeAscDisplayOrderAscCodeAsc();
+    }
+
+    @Transactional
+    public Plan update(String code, Plan.Settings settings) {
+        authorizationService.platformContext();
+        Plan plan = planRepository.findByCode(code).orElseThrow(SubscriptionService::planNotFound);
+        plan.update(settings);
+        return planRepository.saveAndFlush(plan);
+    }
+}

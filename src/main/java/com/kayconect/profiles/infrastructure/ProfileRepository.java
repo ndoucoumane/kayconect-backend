@@ -25,15 +25,17 @@ public interface ProfileRepository extends JpaRepository<ProfessionalProfile, UU
 
     long countByOwnerUserId(UUID ownerUserId);
 
+    long countByOrganizationIdAndOwnerUserIdIsNull(UUID organizationId);
+
     List<ProfessionalProfile> findByOwnerUserIdAndOrganizationId(UUID ownerUserId, UUID organizationId);
 
     boolean existsBySlug(String slug);
 
     /**
-     * Verrou transactionnel PostgreSQL propre à l'utilisateur : sérialise les créations de profils
-     * concurrentes pour que le quota ne puisse pas être dépassé.
+     * Verrou transactionnel PostgreSQL propre à l'utilisateur ou à l'organisation : sérialise les
+     * créations de profils concurrentes pour que le quota ne puisse pas être dépassé.
      */
-    @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended(cast(:ownerUserId as text), 0))) l",
+    @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended(cast(:ownerId as text), 0))) l",
             nativeQuery = true)
-    long lockOwnerForCreation(@Param("ownerUserId") UUID ownerUserId);
+    long lockOwnerForCreation(@Param("ownerId") UUID ownerId);
 }

@@ -88,15 +88,11 @@ kayconect:
   public:
     # Base des URLs publiques des cartes (QR Code, NFC, partage) : {base}/p/{publicId}, {base}/c/{alias}
     base-url: ${KAYCONECT_PUBLIC_BASE_URL}
-  cards:
-    max-per-user: ${KAYCONECT_CARDS_MAX_PER_USER:5}
   invitations:
     ttl: 7d
     resend-cooldown: 60s
   design:
     default-template-key: kayconect-classic
-    # Modèles premium ouverts à tous tant que les abonnements (lot 11) ne sont pas en place.
-    premium-open: ${KAYCONECT_DESIGN_PREMIUM_OPEN:true}
   analytics:
     # Secret HMAC des empreintes de visiteurs (IP pseudonymisée, renouvelée chaque jour) : 32 caractères minimum.
     visitor-hash-secret: ${KAYCONECT_VISITOR_HASH_SECRET}
@@ -109,6 +105,15 @@ kayconect:
     max-client-events-per-hour: 60
     # Agrégation quotidienne et purge (UTC).
     rollup-cron: "0 30 2 * * *"
+  billing:
+    # Délai de règlement d'une commande, droits maintenus après une échéance non renouvelée, rappel avant échéance.
+    payment-ttl: 7d
+    grace-period: 7d
+    renewal-reminder: 7d
+    # Consignes du prestataire manuel ({reference}, {amount}, {currency} sont remplacés).
+    manual-instructions: ${KAYCONECT_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre offre sera activée dès réception du paiement.}
+    # Rappels de renouvellement et avis de fin d'offre (UTC).
+    lifecycle-cron: "0 0 8 * * *"
   mail:
     from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
   storage:
@@ -121,7 +126,6 @@ kayconect:
     create-bucket-if-missing: false
     presigned-url-ttl: 1h
   profiles:
-    max-per-user: ${KAYCONECT_PROFILES_MAX_PER_USER:3}
     max-documents: 10
     max-photo-size: 5MB
     max-document-size: 10MB
