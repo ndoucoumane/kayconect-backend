@@ -74,6 +74,7 @@ src/main/java/com/kayconect/
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
 ├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c, scans et statistiques
 ├── publicpage/           # page publique filtrée, liens d'action, vCard
+├── design/               # Design Studio : modèles versionnés, personnalisation des cartes
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -93,7 +94,7 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `organizations → memberships, authorization, common` · `authentication → identity, common` ·
 `storage → common` · `profiles → authorization, storage, common` ·
 `cards → profiles, authorization, common` · `sharing → cards, authorization, common` ·
-`publicpage → cards, profiles, common`.
+`publicpage → cards, profiles, design, common` · `design → cards, authorization, common`.
 
 ## API (v1)
 
@@ -153,13 +154,24 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 | GET | `/api/v1/cards/{id}/qr-code.png?size=` · `.svg` | Télécharger (PNG 256–2048 px, SVG vectoriel) |
 | GET | `/api/v1/cards/{id}/scan-stats?from=&to=` | Scans par jour et par source (robots et doublons exclus) |
 
+### Design Studio (`Authorization: Bearer <accessToken>`)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/design/templates[/{key}]` | Catalogue des modèles publiés (aperçu, accès selon l'offre) |
+| POST | `/api/v1/design/preview` | Design résultant d'un modèle et de personnalisations, sans enregistrer |
+| GET / PUT / DELETE | `/api/v1/cards/{id}/design` | Design de la carte / choisir et personnaliser / revenir au modèle par défaut |
+| GET / POST | `/api/v1/platform/design/templates` | Administration du catalogue (SUPER_ADMIN) |
+| GET / PUT | `/api/v1/platform/design/templates/{key}` | Consulter / modifier les informations |
+| POST | `/api/v1/platform/design/templates/{key}/versions` · `/publish` · `/retire` | Nouvelle version immuable, publication, retrait ([ADR 0008](docs/adr/0008-design-studio.md)) |
+
 ### Accès public (sans authentification)
 
 | Méthode | Endpoint | Description |
 |---|---|---|
 | GET | `/p/{publicId}?src=qr\|nfc` | URL permanente : enregistre le scan puis redirige vers la page publique |
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |
-| GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement) et actions (appel, WhatsApp, email, vCard, partage) ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |
+| GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement), actions (appel, WhatsApp, email, vCard, partage) et design effectif ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |
 | GET | `/api/v1/public/cards/alias/{alias}` | Idem, par alias |
 | GET | `/api/v1/public/cards/{publicId}/vcard` | Fiche contact `.vcf` (vCard 3.0, photo intégrée si JPEG/PNG ≤ 1 Mo) |
 

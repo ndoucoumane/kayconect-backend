@@ -90,6 +90,10 @@ kayconect:
     base-url: ${KAYCONECT_PUBLIC_BASE_URL}
   cards:
     max-per-user: ${KAYCONECT_CARDS_MAX_PER_USER:5}
+  design:
+    default-template-key: kayconect-classic
+    # Modèles premium ouverts à tous tant que les abonnements (lot 11) ne sont pas en place.
+    premium-open: ${KAYCONECT_DESIGN_PREMIUM_OPEN:true}
   sharing:
     # Secret HMAC des empreintes de visiteurs (IP pseudonymisée, renouvelée chaque jour) : 32 caractères minimum.
     visitor-hash-secret: ${KAYCONECT_VISITOR_HASH_SECRET}

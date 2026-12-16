@@ -1,7 +1,7 @@
 package com.kayconect.sharing.domain;
 
+import com.kayconect.common.color.ColorContrast;
 import com.kayconect.common.exception.BusinessRuleException;
-import java.util.Locale;
 
 /**
  * Règles de couleur d'un QR Code lisible par tous les lecteurs : modules foncés sur fond clair, avec
@@ -9,15 +9,13 @@ import java.util.Locale;
  */
 public final class QrColors {
 
-    public static final double MIN_CONTRAST_RATIO = 4.5;
+    public static final double MIN_CONTRAST_RATIO = ColorContrast.MIN_TEXT_CONTRAST;
 
     private QrColors() {
     }
 
     public static void requireReadable(String foreground, String background) {
-        double foregroundLuminance = luminance(foreground);
-        double backgroundLuminance = luminance(background);
-        if (foregroundLuminance >= backgroundLuminance) {
+        if (ColorContrast.luminance(foreground) >= ColorContrast.luminance(background)) {
             throw new BusinessRuleException("QR_COLORS_INVERTED",
                     "Le QR Code doit être plus foncé que son fond pour rester lisible.");
         }
@@ -28,27 +26,14 @@ public final class QrColors {
     }
 
     public static double contrastRatio(String first, String second) {
-        double lighter = Math.max(luminance(first), luminance(second));
-        double darker = Math.min(luminance(first), luminance(second));
-        return (lighter + 0.05) / (darker + 0.05);
+        return ColorContrast.ratio(first, second);
     }
 
     public static String normalize(String hexColor) {
-        return hexColor.toUpperCase(Locale.ROOT);
+        return ColorContrast.normalize(hexColor);
     }
 
     public static int toRgb(String hexColor) {
-        return Integer.parseInt(hexColor.substring(1), 16);
-    }
-
-    /** Luminance relative WCAG 2.x. */
-    static double luminance(String hexColor) {
-        int rgb = toRgb(hexColor);
-        return 0.2126 * channel((rgb >> 16) & 0xFF) + 0.7152 * channel((rgb >> 8) & 0xFF) + 0.0722 * channel(rgb & 0xFF);
-    }
-
-    private static double channel(int value) {
-        double normalized = value / 255.0;
-        return normalized <= 0.03928 ? normalized / 12.92 : Math.pow((normalized + 0.055) / 1.055, 2.4);
+        return ColorContrast.toRgb(hexColor);
     }
 }
