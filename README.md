@@ -49,7 +49,9 @@ En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAY
 `KAYCONECT_JWT_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`), `KAYCONECT_MAIL_HOST`,
 `KAYCONECT_FRONTEND_BASE_URL`, `KAYCONECT_STORAGE_ENDPOINT`, `KAYCONECT_STORAGE_ACCESS_KEY` et
 `KAYCONECT_STORAGE_SECRET_KEY` (le bucket doit exister en production) et
-`KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`). L'application refuse de démarrer sinon.
+`KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`) et
+`KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères). Le reverse proxy doit router `/p/*` et `/c/*`
+vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
 Variables d'environnement (toutes préfixées `KAYCONECT_`) : voir [.env.example](.env.example).
 En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml` ; en `prod`, `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME` et `KAYCONECT_DB_PASSWORD` sont obligatoires.
@@ -70,6 +72,7 @@ src/main/java/com/kayconect/
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
+├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c, scans et statistiques
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -88,7 +91,7 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
 `organizations → memberships, authorization, common` · `authentication → identity, common` ·
 `storage → common` · `profiles → authorization, storage, common` ·
-`cards → profiles, authorization, common`.
+`cards → profiles, authorization, common` · `sharing → cards, authorization, common`.
 
 ## API (v1)
 
@@ -140,10 +143,20 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 | POST | `/api/v1/cards/{id}/publish` · `/suspend` · `/reactivate` · `/archive` | Cycle de vie ([ADR 0005](docs/adr/0005-digital-cards.md)) |
 | POST | `/api/v1/cards/{id}/duplicate` · `/make-primary` | Dupliquer / carte principale |
 
+### QR Codes et statistiques (`Authorization: Bearer <accessToken>`)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET / PUT | `/api/v1/cards/{id}/qr-code` | Contenu encodé et rendu / régénérer le rendu (couleurs, correction, marge) |
+| GET | `/api/v1/cards/{id}/qr-code.png?size=` · `.svg` | Télécharger (PNG 256–2048 px, SVG vectoriel) |
+| GET | `/api/v1/cards/{id}/scan-stats?from=&to=` | Scans par jour et par source (robots et doublons exclus) |
+
 ### Accès public (sans authentification)
 
 | Méthode | Endpoint | Description |
 |---|---|---|
+| GET | `/p/{publicId}?src=qr\|nfc` | URL permanente : enregistre le scan puis redirige vers la page publique |
+| GET | `/c/{alias}` | Alias : idem (compté comme lien) |
 | GET | `/api/v1/public/cards/{publicId}` | Carte active (404 sinon, réponse identique quel que soit le motif) |
 | GET | `/api/v1/public/cards/alias/{alias}` | Idem, par alias |
 

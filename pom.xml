@@ -24,6 +24,7 @@
         <spring-modulith.version>1.4.14</spring-modulith.version>
         <greenmail.version>2.1.18</greenmail.version>
         <aws-sdk.version>2.60.4</aws-sdk.version>
+        <zxing.version>3.5.4</zxing.version>
     </properties>
 
     <dependencyManagement>
@@ -120,6 +121,13 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>url-connection-client</artifactId>
+        </dependency>
+
+        <!-- QR Codes -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>${zxing.version}</version>
         </dependency>
 
         <!-- Operations -->
