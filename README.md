@@ -85,6 +85,7 @@ src/main/java/com/kayconect/
 ├── payments/             # prestataires d'encaissement, notifications signées idempotentes
 ├── invoicing/            # factures numérotées sans trou, immuables, PDF
 ├── physicalcards/        # cartes physiques : catalogue, stock, livraison, commandes, suivi, exemplaires
+├── nfc/                  # puces NFC (NTAG213/215/216) : association sécurisée, NDEF, historique, remplacement
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -112,6 +113,7 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `subscriptions → payments, invoicing, cards, profiles, design, memberships, analytics, organizations, authorization, identity, mailing, common` :
 il implémente les ports de limites déclarés par ces modules, qui n'en dépendent pas ([ADR 0012](docs/adr/0012-subscriptions.md)).
 `physicalcards → payments, invoicing, cards, authorization, identity, mailing, common` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
+`nfc → physicalcards, cards, authorization, common` ([ADR 0015](docs/adr/0015-nfc.md)).
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
@@ -225,6 +227,16 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET / POST / PUT | `/api/v1/platform/delivery-zones[/{code}]` | Zones de livraison et forfaits (SUPER_ADMIN) |
 | GET | `/api/v1/platform/card-orders[?status=&reference=]` · `/{id}` | Commandes (SUPER_ADMIN) |
 | POST | `/api/v1/platform/card-orders/{id}/confirm-payment` · `/cancel` · `/status` | Confirmer un règlement (facture et exemplaires), annuler avant paiement, faire progresser (fabrication, expédition, retrait, remise) |
+
+### NFC (`Authorization: Bearer <accessToken>`) — [ADR 0015](docs/adr/0015-nfc.md)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/nfc/sessions` | Session d'association (`ASSOCIATE` puce autonome ou de carte physique, `REASSOCIATE`, `REPLACE`) : URL et message NDEF à écrire, jeton à usage unique (10 min) |
+| POST | `/api/v1/nfc/sessions/{id}/confirm` | Confirmer l'écriture : jeton, UID lu, modèle de puce |
+| GET | `/api/v1/nfc/chips[?organizationId=&digitalCardId=]` · `/{id}` | Mes puces ou celles de l'organisation (`ORGANIZATION_CARDS_MANAGE`) · détail et historique |
+| POST | `/api/v1/nfc/chips/{id}/deactivate` | Désactiver une puce perdue, volée ou endommagée |
+| POST · GET | `/api/v1/platform/nfc/chips` · `?uid=` | Atelier : associer ou remplacer la puce d'une carte physique · rechercher par UID (SUPER_ADMIN) |
 
 ### Accès public (sans authentification)
 

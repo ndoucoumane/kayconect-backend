@@ -5,5 +5,7 @@
  * d'avance (module Payments, références {@code CMD-XXXXXXXX}) et facturées (module Invoicing), suivi de
  * fabrication et de livraison. Chaque exemplaire payé devient une carte physique, distincte de la carte
  * numérique à laquelle elle est liée et dont elle porte l'URL publique permanente.
+ *
+ * <p>API publique : {@link com.kayconect.physicalcards.PhysicalCardDirectory} (lecture).
  */
 package com.kayconect.physicalcards;
