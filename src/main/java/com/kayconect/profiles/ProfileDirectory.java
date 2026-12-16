@@ -1,5 +1,6 @@
 package com.kayconect.profiles;
 
+import com.kayconect.profiles.application.PublicProfileAssembler;
 import com.kayconect.profiles.domain.ProfessionalProfile;
 import com.kayconect.profiles.domain.ProfileStatus;
 import com.kayconect.profiles.infrastructure.ProfileRepository;
@@ -21,13 +22,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfileDirectory {
 
     private final ProfileRepository profileRepository;
+    private final PublicProfileAssembler publicProfileAssembler;
 
-    ProfileDirectory(ProfileRepository profileRepository) {
+    ProfileDirectory(ProfileRepository profileRepository, PublicProfileAssembler publicProfileAssembler) {
         this.profileRepository = profileRepository;
+        this.publicProfileAssembler = publicProfileAssembler;
     }
 
     public Optional<ProfileReference> find(UUID profileId) {
         return profileRepository.findById(profileId).map(ProfileDirectory::toReference);
+    }
+
+    /**
+     * Version publique d'un profil actif : seules les informations marquées {@code PUBLIC}. Vide si
+     * le profil n'existe pas ou est désactivé.
+     */
+    public Optional<PublicProfile> findPublicProfile(UUID profileId) {
+        return activeProfile(profileId).map(publicProfileAssembler::assemble);
+    }
+
+    /** Photo publique à intégrer dans une vCard (JPEG/PNG ≤ 1 Mo), si elle existe. */
+    public Optional<PublicProfile.Photo> findPublicVCardPhoto(UUID profileId) {
+        return activeProfile(profileId).flatMap(publicProfileAssembler::vCardPhoto);
+    }
+
+    private Optional<ProfessionalProfile> activeProfile(UUID profileId) {
+        return profileRepository.findById(profileId).filter(profile -> profile.getStatus() == ProfileStatus.ACTIVE);
     }
 
     /** Chargement groupé, en une requête. */

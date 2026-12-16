@@ -73,6 +73,7 @@ src/main/java/com/kayconect/
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
 ├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c, scans et statistiques
+├── publicpage/           # page publique filtrée, liens d'action, vCard
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -91,7 +92,8 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
 `organizations → memberships, authorization, common` · `authentication → identity, common` ·
 `storage → common` · `profiles → authorization, storage, common` ·
-`cards → profiles, authorization, common` · `sharing → cards, authorization, common`.
+`cards → profiles, authorization, common` · `sharing → cards, authorization, common` ·
+`publicpage → cards, profiles, common`.
 
 ## API (v1)
 
@@ -157,8 +159,9 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 |---|---|---|
 | GET | `/p/{publicId}?src=qr\|nfc` | URL permanente : enregistre le scan puis redirige vers la page publique |
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |
-| GET | `/api/v1/public/cards/{publicId}` | Carte active (404 sinon, réponse identique quel que soit le motif) |
+| GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement) et actions (appel, WhatsApp, email, vCard, partage) ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |
 | GET | `/api/v1/public/cards/alias/{alias}` | Idem, par alias |
+| GET | `/api/v1/public/cards/{publicId}/vcard` | Fiche contact `.vcf` (vCard 3.0, photo intégrée si JPEG/PNG ≤ 1 Mo) |
 
 ### Organisations et membres (`Authorization: Bearer <accessToken>`)
 

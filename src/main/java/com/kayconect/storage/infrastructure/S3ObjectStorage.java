@@ -63,6 +63,11 @@ public class S3ObjectStorage implements ObjectStorage {
     }
 
     @Override
+    public byte[] get(String key) {
+        return s3Client.getObjectAsBytes(request -> request.bucket(properties.bucket()).key(key)).asByteArray();
+    }
+
+    @Override
     public String presignedGetUrl(String key) {
         return presigner.presignGetObject(request -> request
                         .signatureDuration(properties.presignedUrlTtl())

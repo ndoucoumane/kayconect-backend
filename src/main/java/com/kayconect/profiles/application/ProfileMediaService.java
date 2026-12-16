@@ -121,7 +121,8 @@ public class ProfileMediaService {
 
     private ProfileMedia store(ProfessionalProfile profile, MediaKind kind, FileType type, byte[] content,
             String filename, String title, Visibility visibility, String contentDisposition) {
-        String key = "profiles/" + profile.getId() + "/" + kind.name().toLowerCase() + "s/" + UUID.randomUUID();
+        // Clé aléatoire sans identifiant interne : elle apparaît dans les URLs pré-signées publiques.
+        String key = "media/" + kind.name().toLowerCase() + "s/" + UUID.randomUUID();
         objectStorage.put(key, content, type.mediaType(), contentDisposition);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
