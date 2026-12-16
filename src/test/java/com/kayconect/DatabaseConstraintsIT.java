@@ -240,6 +240,43 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 .as("une réservation désigne sa commande").isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void nfcChipsAreUniqueWhileActiveAndTheirHistoryIsImmutable() {
+        UUID ownerId = UUID.randomUUID();
+        insertUser(ownerId, "db-" + ownerId + "@kayconect.test");
+        UUID profileId = insertProfile(ownerId, "db-" + UUID.randomUUID());
+        String publicId = "N" + UUID.randomUUID().toString().replace("-", "").substring(0, 11).toUpperCase();
+        insertCard(ownerId, profileId, publicId, "ACTIVE", false, null);
+        UUID cardId = jdbcTemplate.queryForObject("select id from digital_cards where public_id = ?", UUID.class, publicId);
+        String uid = "04" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+
+        UUID chipId = insertChip(ownerId, cardId, uid, "ACTIVE");
+        assertThatThrownBy(() -> insertChip(ownerId, cardId, uid, "ACTIVE"))
+                .as("un UID n'est actif qu'une fois").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertChip(ownerId, cardId, "04XYZ", "ACTIVE"))
+                .as("UID hexadécimal").isInstanceOf(DataIntegrityViolationException.class);
+
+        UUID eventId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                insert into nfc_chip_events (id, chip_id, type, digital_card_id, ndef_url, actor_id, occurred_at)
+                values (?, ?, 'ASSOCIATED', ?, 'https://kayconect.test/p/x?src=nfc', ?, now())
+                """, eventId, chipId, cardId, ownerId);
+        assertThatThrownBy(() -> jdbcTemplate.update("update nfc_chip_events set note = 'x' where id = ?", eventId))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("delete from nfc_chip_events where id = ?", eventId))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    private UUID insertChip(UUID ownerId, UUID cardId, String uid, String status) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                insert into nfc_chips (id, uid, model, status, user_id, digital_card_id, ndef_url, associated_at,
+                                       created_at, updated_at, version)
+                values (?, ?, 'NTAG213', ?, ?, ?, 'https://kayconect.test/p/x?src=nfc', now(), now(), now(), 0)
+                """, id, uid, status, ownerId, cardId);
+        return id;
+    }
+
     private void insertCardOrder(UUID userId, String fulfillment, UUID zoneId, String addressLine, long items,
             long fee, long total) {
         jdbcTemplate.update("""

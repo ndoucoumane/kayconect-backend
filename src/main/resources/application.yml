@@ -124,6 +124,9 @@ kayconect:
     pickup-address: ${KAYCONECT_PICKUP_ADDRESS:KayConect, Dakar, Sénégal}
     # Expiration des commandes non réglées (UTC, toutes les heures).
     expiry-cron: "0 15 * * * *"
+  nfc:
+    # Délai pour écrire la puce puis confirmer l'association.
+    session-ttl: 10m
   invoicing:
     # Numéros {prefix}-{année}-{séquence} ; mentions du vendeur reprises sur chaque facture.
     number-prefix: KC

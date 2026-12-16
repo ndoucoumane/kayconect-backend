@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
-abstract class PhysicalCardTestSupport extends ApiIntegrationTest {
+public abstract class PhysicalCardTestSupport extends ApiIntegrationTest {
 
     protected UserSummary superAdmin() {
         return userService.changePlatformRole(createActiveUser().id(), PlatformRole.SUPER_ADMIN);

@@ -29,8 +29,8 @@ aux abonnements, doit servir aux deux ventes.
 ## Conséquences
 
 - Pas de remboursement ni d'annulation après paiement : avoirs et remboursements au lot 15.
-- La puce NFC (identifiant, écriture NDEF, remplacement, désactivation) s'ajoutera aux cartes physiques
-  au lot 13 sans changer les commandes.
+- La puce NFC (identifiant, écriture NDEF, remplacement, désactivation) s'ajoute aux cartes physiques
+  sans changer les commandes ([ADR 0015](0015-nfc.md)).
 - Un prestataire en ligne branché pour les abonnements sert aussitôt aux commandes de cartes.
 - Le stock disponible ne distingue pas les supports réservés des supports fabriqués : la fabrication
   s'appuie sur les commandes `PAID`/`IN_PRODUCTION`.
