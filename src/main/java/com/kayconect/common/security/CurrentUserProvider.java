@@ -13,16 +13,24 @@ import org.springframework.stereotype.Component;
 @Component
 public class CurrentUserProvider {
 
-    public Optional<UUID> currentUserId() {
+    public Optional<AuthenticatedUser> currentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
-            return Optional.of(user.userId());
+            return Optional.of(user);
         }
         return Optional.empty();
     }
 
-    public UUID requireCurrentUserId() {
-        return currentUserId().orElseThrow(
+    public Optional<UUID> currentUserId() {
+        return currentUser().map(AuthenticatedUser::userId);
+    }
+
+    public AuthenticatedUser requireCurrentUser() {
+        return currentUser().orElseThrow(
                 () -> new UnauthorizedException("AUTHENTICATION_REQUIRED", "Authentification requise."));
+    }
+
+    public UUID requireCurrentUserId() {
+        return requireCurrentUser().userId();
     }
 }

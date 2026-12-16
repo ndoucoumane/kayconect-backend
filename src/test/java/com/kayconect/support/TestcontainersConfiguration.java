@@ -3,11 +3,13 @@ package com.kayconect.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Fournit une base PostgreSQL éphémère, de même version que l'environnement Docker Compose.
+ * Infrastructure des tests d'intégration : base PostgreSQL éphémère (même version que Docker
+ * Compose), horloge pilotable et capture des emails à la place du SMTP.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -18,5 +20,17 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer<?> postgresContainer() {
         return new PostgreSQLContainer<>(POSTGRES_IMAGE);
+    }
+
+    @Bean
+    @Primary
+    MutableClock testClock() {
+        return new MutableClock();
+    }
+
+    @Bean
+    @Primary
+    CapturingAccountEmailSender capturingAccountEmailSender() {
+        return new CapturingAccountEmailSender();
     }
 }

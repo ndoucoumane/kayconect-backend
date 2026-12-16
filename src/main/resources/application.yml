@@ -31,6 +31,15 @@ spring:
       pageable:
         default-page-size: 20
         max-page-size: 100
+  mail:
+    host: ${KAYCONECT_MAIL_HOST}
+    port: ${KAYCONECT_MAIL_PORT:587}
+    username: ${KAYCONECT_MAIL_USERNAME:}
+    password: ${KAYCONECT_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   jackson:
     time-zone: UTC
     default-property-inclusion: non_null
@@ -55,6 +64,10 @@ management:
   info:
     env:
       enabled: false
+  health:
+    # Une indisponibilité SMTP ne doit pas rendre l'application « DOWN » (les emails sont renvoyables).
+    mail:
+      enabled: false
 
 springdoc:
   api-docs:
@@ -66,3 +79,18 @@ springdoc:
 kayconect:
   api:
     version: v1
+  frontend:
+    base-url: ${KAYCONECT_FRONTEND_BASE_URL}
+  mail:
+    from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
+  auth:
+    jwt:
+      secret: ${KAYCONECT_JWT_SECRET}
+      issuer: kayconect
+      access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    email-verification-ttl: 24h
+    password-reset-ttl: 1h
+    max-failed-login-attempts: 5
+    login-lock-duration: 15m
+    email-resend-cooldown: 60s
