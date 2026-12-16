@@ -1,0 +1,17 @@
+# Profil de développement local (docker compose up -d).
+spring:
+  datasource:
+    username: ${KAYCONECT_DB_USERNAME:kayconect}
+    password: ${KAYCONECT_DB_PASSWORD:kayconect}
+  jpa:
+    show-sql: false
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.kayconect: DEBUG
+    org.flywaydb: INFO

@@ -1,0 +1,19 @@
+# Profil de production : aucune valeur par défaut pour les secrets, logs JSON structurés.
+spring:
+  datasource:
+    url: ${KAYCONECT_DB_URL}
+  flyway:
+    clean-disabled: true
+
+springdoc:
+  api-docs:
+    enabled: ${KAYCONECT_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${KAYCONECT_API_DOCS_ENABLED:false}
+
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    root: INFO

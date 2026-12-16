@@ -1,0 +1,26 @@
+# Environnement de développement local KayConect.
+# Usage : cp .env.example .env && docker compose up -d
+name: kayconect
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kayconect-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${KAYCONECT_POSTGRES_DB:-kayconect}
+      POSTGRES_USER: ${KAYCONECT_DB_USERNAME:-kayconect}
+      POSTGRES_PASSWORD: ${KAYCONECT_DB_PASSWORD:-kayconect}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${KAYCONECT_POSTGRES_HOST_PORT:-5440}:5432"
+    volumes:
+      - kayconect-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kayconect-postgres-data:
