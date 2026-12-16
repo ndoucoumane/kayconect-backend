@@ -1,6 +1,6 @@
 # ADR 0008 — Design Studio : modèles versionnés et personnalisation
 
-- **Statut :** accepté
+- **Statut :** accepté (accès aux modèles premium fixé par l'offre : ADR 0012)
 - **Date :** 2026-12-16
 
 ## Contexte

@@ -11,9 +11,14 @@ import com.kayconect.authentication.application.AccountEmail;
 import com.kayconect.authorization.OrganizationRole;
 import com.kayconect.common.security.AuthenticatedUser;
 import com.kayconect.identity.CreateUserCommand;
+import com.kayconect.identity.PlatformRole;
 import com.kayconect.identity.UserService;
 import com.kayconect.identity.UserStatus;
 import com.kayconect.identity.UserSummary;
+import com.kayconect.subscriptions.application.PaymentAdminService;
+import com.kayconect.subscriptions.application.PaymentView;
+import com.kayconect.subscriptions.application.SubscriptionService;
+import com.kayconect.subscriptions.domain.BillingPeriod;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,6 +58,12 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     protected CapturingMailer mailer;
 
+    @Autowired
+    protected SubscriptionService subscriptionService;
+
+    @Autowired
+    protected PaymentAdminService paymentAdminService;
+
     @AfterEach
     void resetClock() {
         clock.reset();
@@ -73,6 +84,25 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
 
     protected UserSummary createActiveUser() {
         return createUser(UserStatus.ACTIVE);
+    }
+
+    /** Utilisateur actif abonné à l'offre Pro (3 profils, 5 cartes, modèles premium, statistiques complètes). */
+    protected UserSummary createProUser() throws Exception {
+        UserSummary user = createActiveUser();
+        subscribe(user, null, "PRO", null);
+        return user;
+    }
+
+    /**
+     * Commande puis paiement confirmé par l'administration (prestataire manuel), comme en production.
+     *
+     * @param organizationId {@code null} : offre personnelle de {@code actor}
+     */
+    protected void subscribe(UserSummary actor, UUID organizationId, String planCode, Integer seats) throws Exception {
+        PaymentView payment = runAs(actor,
+                () -> subscriptionService.checkout(organizationId, planCode, BillingPeriod.MONTHLY, seats));
+        UserSummary admin = userService.changePlatformRole(createActiveUser().id(), PlatformRole.SUPER_ADMIN);
+        runAs(admin, () -> paymentAdminService.confirm(payment.payment().getId(), null));
     }
 
     protected static RequestPostProcessor as(UserSummary user) {
@@ -136,7 +166,18 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
         return objectMapper.readTree(content);
     }
 
+    /**
+     * Organisation abonnée à l'offre Business (20 sièges) : les tests de fonctionnalités ne butent pas
+     * sur les limites de l'offre gratuite (voir {@link #createFreeOrganization}).
+     */
     protected UUID createOrganization(UserSummary owner) throws Exception {
+        UUID organizationId = createFreeOrganization(owner);
+        subscribe(owner, organizationId, "BUSINESS", 20);
+        return organizationId;
+    }
+
+    /** Organisation sur l'offre gratuite (3 sièges, 2 profils et 3 cartes d'entreprise). */
+    protected UUID createFreeOrganization(UserSummary owner) throws Exception {
         String response = mockMvc.perform(post("/api/v1/organizations").with(as(owner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", uniqueName("Org")))))

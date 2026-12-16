@@ -12,6 +12,7 @@ import com.kayconect.identity.UserService;
 import com.kayconect.identity.UserSummary;
 import com.kayconect.memberships.MembershipStatus;
 import com.kayconect.memberships.OrganizationNameProvider;
+import com.kayconect.memberships.SeatPolicy;
 import com.kayconect.memberships.domain.Invitation;
 import com.kayconect.memberships.domain.InvitationStatus;
 import com.kayconect.memberships.domain.Membership;
@@ -43,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Règles : inviter exige {@link Permission#INVITATION_MANAGE}, et inviter un propriétaire
  * {@link Permission#MEMBER_MANAGE_OWNERS} ; une seule invitation en attente par adresse ;
+ * membres actifs et invitations en attente ne dépassent pas les sièges de l'offre ({@link SeatPolicy}) ;
  * l'acceptation exige un compte actif (email vérifié) dont l'adresse est celle de l'invitation.
  * Pour toute autre personne, l'invitation est introuvable.
  */
@@ -55,6 +57,7 @@ public class InvitationService {
     private final AuthorizationService authorizationService;
     private final UserService userService;
     private final OrganizationNameProvider organizationNames;
+    private final SeatPolicy seatPolicy;
     private final ApplicationEventPublisher eventPublisher;
     private final InvitationProperties properties;
     private final Clock clock;
@@ -66,6 +69,7 @@ public class InvitationService {
             AuthorizationService authorizationService,
             UserService userService,
             OrganizationNameProvider organizationNames,
+            SeatPolicy seatPolicy,
             ApplicationEventPublisher eventPublisher,
             InvitationProperties properties,
             Clock clock,
@@ -75,6 +79,7 @@ public class InvitationService {
         this.authorizationService = authorizationService;
         this.userService = userService;
         this.organizationNames = organizationNames;
+        this.seatPolicy = seatPolicy;
         this.eventPublisher = eventPublisher;
         this.properties = properties;
         this.clock = clock;
@@ -107,6 +112,7 @@ public class InvitationService {
                     existing.revoke(now);
                     invitationRepository.saveAndFlush(existing);
                 });
+        requireFreeSeat(organizationId, now);
 
         String token = SecureTokens.generate();
         Invitation invitation = invitationRepository.saveAndFlush(new Invitation(organizationId, normalizedEmail, role,
@@ -132,6 +138,9 @@ public class InvitationService {
         Instant now = now();
         if (invitation.getLastSentAt().plus(properties.resendCooldown()).isAfter(now)) {
             throw new BusinessRuleException("INVITATION_RECENTLY_SENT", "Cette invitation vient d'être envoyée.");
+        }
+        if (invitation.statusAt(now) == InvitationStatus.EXPIRED) {
+            requireFreeSeat(organizationId, now);
         }
         String token = SecureTokens.generate();
         invitation.renew(SecureTokens.hash(token), now.plus(properties.ttl()), now);
@@ -174,6 +183,13 @@ public class InvitationService {
                         invitation.getOrganizationId(), user.id(), MembershipStatus.ACTIVE)) {
             throw new ConflictException("MEMBERSHIP_ALREADY_EXISTS", "Vous êtes déjà membre de cette organisation.");
         }
+        if (invitation.statusAt(now) == InvitationStatus.PENDING) {
+            membershipRepository.lockSeats(invitation.getOrganizationId());
+            if (membershipRepository.countByOrganizationIdAndStatus(invitation.getOrganizationId(), MembershipStatus.ACTIVE)
+                    >= seatPolicy.maxSeats(invitation.getOrganizationId())) {
+                throw seatLimitReached();
+            }
+        }
         invitation.accept(user.id(), now);
         membershipRepository.saveAndFlush(new Membership(invitation.getOrganizationId(), user.id(), invitation.getRole()));
         return views(List.of(invitationRepository.saveAndFlush(invitation)), user).get(0);
@@ -196,6 +212,21 @@ public class InvitationService {
     private Invitation findInOrganization(UUID organizationId, UUID invitationId) {
         return invitationRepository.findByIdAndOrganizationId(invitationId, organizationId)
                 .orElseThrow(InvitationService::notFound);
+    }
+
+    /** Un siège libre : membres actifs et invitations en attente (non expirées) sous la limite de l'offre. */
+    private void requireFreeSeat(UUID organizationId, Instant now) {
+        membershipRepository.lockSeats(organizationId);
+        long used = membershipRepository.countByOrganizationIdAndStatus(organizationId, MembershipStatus.ACTIVE)
+                + invitationRepository.countByOrganizationIdAndStatusAndExpiresAtAfter(organizationId, InvitationStatus.PENDING, now);
+        if (used >= seatPolicy.maxSeats(organizationId)) {
+            throw seatLimitReached();
+        }
+    }
+
+    private static BusinessRuleException seatLimitReached() {
+        return new BusinessRuleException("SEAT_LIMIT_REACHED",
+                "L'organisation a atteint le nombre de sièges de son offre : passez à une offre supérieure.");
     }
 
     /** L'acceptation exige un compte actif, donc une adresse email vérifiée. */

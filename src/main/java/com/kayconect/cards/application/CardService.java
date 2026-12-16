@@ -2,6 +2,7 @@ package com.kayconect.cards.application;
 
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.authorization.TenantContext;
+import com.kayconect.cards.CardQuotaPolicy;
 import com.kayconect.cards.domain.CardStatus;
 import com.kayconect.cards.domain.DigitalCard;
 import com.kayconect.cards.domain.PublicIds;
@@ -27,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Règles : une carte est toujours associée à un profil de son propriétaire ; elle ne peut être
  * publiée ou réactivée que si ce profil est actif ; au plus {@link CardQuotaPolicy} cartes non
- * archivées ; une seule carte principale par utilisateur.
+ * archivées (par utilisateur ou par organisation) ; une seule carte principale par utilisateur.
  */
 @Service
 @Transactional(readOnly = true)
@@ -172,7 +173,10 @@ public class CardService {
     public DigitalCard duplicate(UUID cardId) {
         DigitalCard source = requireOwnedCard(cardId);
         requireCompatibleProfile(source, source.getProfileId());
-        if (!source.isOrganizationOwned()) {
+        if (source.isOrganizationOwned()) {
+            cardRepository.lockOwner(source.getOwnerOrganizationId());
+            requireOrganizationQuota(source.getOwnerOrganizationId());
+        } else {
             cardRepository.lockOwner(source.getOwnerUserId());
             requireQuota(source.getOwnerUserId());
         }
@@ -236,8 +240,22 @@ public class CardService {
         int maxCards = quotaPolicy.maxCards(userId);
         if (cardRepository.countByOwnerUserIdAndStatusNot(userId, CardStatus.ARCHIVED) >= maxCards) {
             throw new BusinessRuleException("CARD_QUOTA_EXCEEDED",
-                    "Vous avez atteint le nombre maximal de cartes (" + maxCards + ").");
+                    "Vous avez atteint le nombre maximal de cartes de votre offre (" + maxCards + ").");
         }
+    }
+
+    /** À appeler sous le verrou {@code lockOwner(organizationId)}. */
+    void requireOrganizationQuota(UUID organizationId) {
+        int maxCards = quotaPolicy.maxOrganizationCards(organizationId);
+        if (cardRepository.countByOwnerOrganizationIdAndStatusNot(organizationId, CardStatus.ARCHIVED) >= maxCards) {
+            throw new BusinessRuleException("CARD_QUOTA_EXCEEDED",
+                    "L'organisation a atteint le nombre maximal de cartes de son offre (" + maxCards + ").");
+        }
+    }
+
+    /** Verrou transactionnel du propriétaire (utilisateur ou organisation) : sérialise les créations. */
+    void lockOwner(UUID ownerId) {
+        cardRepository.lockOwner(ownerId);
     }
 
     String reserveAlias(String alias) {

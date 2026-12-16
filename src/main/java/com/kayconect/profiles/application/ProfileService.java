@@ -6,6 +6,7 @@ import com.kayconect.authorization.TenantContext;
 import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.exception.ConflictException;
 import com.kayconect.common.text.SlugGenerator;
+import com.kayconect.profiles.ProfileQuotaPolicy;
 import com.kayconect.profiles.domain.ProfessionalProfile;
 import com.kayconect.common.text.PublicSlugs;
 import com.kayconect.profiles.domain.ProfileStatus;
@@ -63,7 +64,7 @@ public class ProfileService {
         int maxProfiles = quotaPolicy.maxProfiles(context.userId());
         if (profileRepository.countByOwnerUserId(context.userId()) >= maxProfiles) {
             throw new BusinessRuleException("PROFILE_QUOTA_EXCEEDED",
-                    "Vous avez atteint le nombre maximal de profils (" + maxProfiles + ").");
+                    "Vous avez atteint le nombre maximal de profils de votre offre (" + maxProfiles + ").");
         }
 
         String slug = requestedSlug == null
@@ -75,11 +76,17 @@ public class ProfileService {
     }
 
     /**
-     * Crée un profil d'entreprise (propriété de l'organisation), sans quota individuel.
+     * Crée un profil d'entreprise (propriété de l'organisation), dans la limite de l'offre de l'organisation.
      */
     @Transactional
     public ProfileView createForOrganization(UUID organizationId, ProfileCommand command, String requestedSlug) {
         authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_CARDS_MANAGE);
+        profileRepository.lockOwnerForCreation(organizationId);
+        int maxProfiles = quotaPolicy.maxOrganizationProfiles(organizationId);
+        if (profileRepository.countByOrganizationIdAndOwnerUserIdIsNull(organizationId) >= maxProfiles) {
+            throw new BusinessRuleException("PROFILE_QUOTA_EXCEEDED",
+                    "L'organisation a atteint le nombre maximal de profils de son offre (" + maxProfiles + ").");
+        }
         String slug = requestedSlug == null
                 ? generateSlug(command.details().firstName() + " " + command.details().lastName())
                 : reserveSlug(requestedSlug);

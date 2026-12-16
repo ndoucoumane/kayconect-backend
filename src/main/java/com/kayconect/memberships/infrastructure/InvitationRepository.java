@@ -28,6 +28,8 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     Page<Invitation> search(@Param("organizationId") UUID organizationId, @Param("status") InvitationStatus status,
             Pageable pageable);
 
+    long countByOrganizationIdAndStatusAndExpiresAtAfter(UUID organizationId, InvitationStatus status, Instant now);
+
     List<Invitation> findByEmailAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
             String email, InvitationStatus status, Instant now);
 }

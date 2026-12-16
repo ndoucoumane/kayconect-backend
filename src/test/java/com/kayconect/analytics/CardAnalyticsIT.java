@@ -20,7 +20,7 @@ class CardAnalyticsIT extends AnalyticsTestSupport {
 
     @BeforeEach
     void createCard() throws Exception {
-        owner = createActiveUser();
+        owner = createProUser();
         card = publishedCard(owner);
     }
 
@@ -111,7 +111,7 @@ class CardAnalyticsIT extends AnalyticsTestSupport {
                 .andExpect(jsonPath("$.granularity").value("MONTH"))
                 .andExpect(jsonPath("$.series[-1:].period").value(today.toString().substring(0, 7)))
                 .andExpect(jsonPath("$.series[-1:].totals.views").value(1));
-        mockMvc.perform(get("/api/v1/cards/{id}/analytics", card.get("id").asText()).with(as(createActiveUser())))
+        mockMvc.perform(get("/api/v1/cards/{id}/analytics", card.get("id").asText()).with(as(createProUser())))
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/cards/{id}/analytics", card.get("id").asText())).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/cards/{id}/analytics", card.get("id").asText())

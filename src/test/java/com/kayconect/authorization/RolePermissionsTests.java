@@ -56,6 +56,13 @@ class RolePermissionsTests {
                 .isEqualTo(role == OrganizationRole.ORGANIZATION_OWNER);
     }
 
+    @ParameterizedTest
+    @EnumSource(OrganizationRole.class)
+    void onlyOwnerManagesBilling(OrganizationRole role) {
+        assertThat(RolePermissions.grants(role, Permission.BILLING_MANAGE))
+                .isEqualTo(role == OrganizationRole.ORGANIZATION_OWNER);
+    }
+
     @Test
     void missingRoleGrantsNothing() {
         assertThat(RolePermissions.grants(null, Permission.ORGANIZATION_READ)).isFalse();

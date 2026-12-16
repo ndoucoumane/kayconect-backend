@@ -28,8 +28,8 @@ class PublicRedirectIT extends SharingTestSupport {
     private UserSummary owner;
 
     @BeforeEach
-    void createOwner() {
-        owner = createActiveUser();
+    void createOwner() throws Exception {
+        owner = createProUser();
     }
 
     @Test

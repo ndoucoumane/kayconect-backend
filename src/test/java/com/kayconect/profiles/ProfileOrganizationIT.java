@@ -24,9 +24,9 @@ class ProfileOrganizationIT extends ProfileApiTestSupport {
 
     @BeforeEach
     void createOrganization() throws Exception {
-        owner = createActiveUser();
-        admin = createActiveUser();
-        member = createActiveUser();
+        owner = createProUser();
+        admin = createProUser();
+        member = createProUser();
         organizationId = createOrganization(owner);
         addMember(owner, organizationId, admin, OrganizationRole.ORGANIZATION_ADMIN);
         addMember(owner, organizationId, member, OrganizationRole.MEMBER);
@@ -42,7 +42,7 @@ class ProfileOrganizationIT extends ProfileApiTestSupport {
 
     @Test
     void cannotAssociateAProfileWithAnOrganizationWithoutMembership() throws Exception {
-        UserSummary outsider = createActiveUser();
+        UserSummary outsider = createProUser();
 
         createProfileRequest(outsider, Map.of("firstName", "A", "lastName", "B", "organizationId", organizationId.toString()))
                 .andExpect(status().isNotFound())
@@ -81,7 +81,7 @@ class ProfileOrganizationIT extends ProfileApiTestSupport {
     @Test
     void personalProfilesAndOtherOrganizationsProfilesAreNotExposed() throws Exception {
         JsonNode personal = createProfile(member, Map.of());
-        UserSummary otherOwner = createActiveUser();
+        UserSummary otherOwner = createProUser();
         UUID otherOrganization = createOrganization(otherOwner);
         JsonNode foreign = createProfile(otherOwner, Map.of("organizationId", otherOrganization.toString()));
 

@@ -50,6 +50,16 @@ public class ProfileDirectory {
         return profileRepository.findById(profileId).filter(profile -> profile.getStatus() == ProfileStatus.ACTIVE);
     }
 
+    /** Profils personnels de l'utilisateur (consommation du quota de l'offre). */
+    public long countProfiles(UUID userId) {
+        return profileRepository.countByOwnerUserId(userId);
+    }
+
+    /** Profils d'entreprise de l'organisation (consommation du quota de l'offre). */
+    public long countOrganizationProfiles(UUID organizationId) {
+        return profileRepository.countByOrganizationIdAndOwnerUserIdIsNull(organizationId);
+    }
+
     /** Chargement groupé, en une requête. */
     public Map<UUID, ProfileReference> findAll(Collection<UUID> profileIds) {
         if (profileIds.isEmpty()) {

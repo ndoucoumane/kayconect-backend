@@ -27,7 +27,7 @@ class ProfileQuotaConcurrencyIT extends ProfileApiTestSupport {
 
     @Test
     void concurrentCreationsNeverExceedTheQuota() throws Exception {
-        UserSummary owner = createActiveUser();
+        UserSummary owner = createProUser();
         CountDownLatch start = new CountDownLatch(1);
         Callable<Integer> create = () -> {
             start.await();

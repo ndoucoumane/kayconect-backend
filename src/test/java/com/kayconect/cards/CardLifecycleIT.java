@@ -20,7 +20,7 @@ class CardLifecycleIT extends CardApiTestSupport {
 
     @BeforeEach
     void createOwnerWithProfile() throws Exception {
-        owner = createActiveUser();
+        owner = createProUser();
         profileId = createProfile(owner);
     }
 

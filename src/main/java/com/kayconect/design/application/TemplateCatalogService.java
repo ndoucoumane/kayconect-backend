@@ -1,8 +1,10 @@
 package com.kayconect.design.application;
 
 import com.kayconect.authorization.AuthorizationService;
+import com.kayconect.design.TemplateAccessPolicy;
 import com.kayconect.design.domain.DesignTemplate;
 import com.kayconect.design.domain.TemplateStatus;
+import com.kayconect.design.domain.TemplateTier;
 import com.kayconect.design.infrastructure.DesignTemplateRepository;
 import java.util.List;
 import java.util.UUID;
@@ -33,10 +35,10 @@ public class TemplateCatalogService {
     }
 
     public List<CatalogEntry> list() {
-        UUID userId = authorizationService.personalContext().userId();
+        boolean premiumAllowed = accessPolicy.premiumAllowed(authorizationService.personalContext().userId());
         return store.views(templateRepository.findByStatusOrderByDisplayOrderAscNameAsc(TemplateStatus.PUBLISHED))
                 .stream()
-                .map(view -> new CatalogEntry(view, accessPolicy.canUse(userId, view.template().getTier())))
+                .map(view -> new CatalogEntry(view, accessible(view.template().getTier(), premiumAllowed)))
                 .toList();
     }
 
@@ -47,6 +49,10 @@ public class TemplateCatalogService {
             throw TemplateStore.notFound();
         }
         return new CatalogEntry(new TemplateView(template, store.latestVersion(template).getConfig()),
-                accessPolicy.canUse(userId, template.getTier()));
+                accessible(template.getTier(), accessPolicy.premiumAllowed(userId)));
+    }
+
+    private static boolean accessible(TemplateTier tier, boolean premiumAllowed) {
+        return tier == TemplateTier.FREE || premiumAllowed;
     }
 }

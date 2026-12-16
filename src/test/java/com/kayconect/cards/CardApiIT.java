@@ -23,7 +23,7 @@ class CardApiIT extends CardApiTestSupport {
 
     @BeforeEach
     void createOwnerWithProfile() throws Exception {
-        owner = createActiveUser();
+        owner = createProUser();
         profileId = createProfile(owner);
     }
 
@@ -48,7 +48,7 @@ class CardApiIT extends CardApiTestSupport {
 
     @Test
     void cardMustReferenceOneOfMyProfiles() throws Exception {
-        UUID someoneElsesProfile = createProfile(createActiveUser());
+        UUID someoneElsesProfile = createProfile(createProUser());
 
         createCardRequest(owner, someoneElsesProfile, Map.of())
                 .andExpect(status().isNotFound())
@@ -120,7 +120,7 @@ class CardApiIT extends CardApiTestSupport {
 
         mockMvc.perform(put("/api/v1/cards/{id}", card.get("id").asText()).with(as(owner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("profileId", createProfile(createActiveUser()).toString(), "label", "X"))))
+                        .content(json(Map.of("profileId", createProfile(createProUser()).toString(), "label", "X"))))
                 .andExpect(status().isNotFound());
     }
 

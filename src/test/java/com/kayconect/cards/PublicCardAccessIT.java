@@ -27,7 +27,7 @@ class PublicCardAccessIT extends CardApiTestSupport {
 
     @BeforeEach
     void createOwnerWithProfile() throws Exception {
-        owner = createActiveUser();
+        owner = createProUser();
         profileId = createProfile(owner);
         unavailableBody = mockMvc.perform(get("/api/v1/public/cards/{id}", "ZZZZZZZZZZZZ"))
                 .andExpect(status().isNotFound())

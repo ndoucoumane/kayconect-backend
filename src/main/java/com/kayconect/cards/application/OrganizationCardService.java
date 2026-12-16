@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Cartes d'entreprise (permission {@link Permission#ORGANIZATION_CARDS_MANAGE}) : propriété de
  * l'organisation, attribuées à un collaborateur actif et réaffectables sans changer d'URL. Leur
  * cycle de vie (publication, suspension...) passe par les opérations communes de {@link CardService}.
+ * Leur nombre est limité par l'offre de l'organisation.
  */
 @Service
 @Transactional(readOnly = true)
@@ -48,6 +49,8 @@ public class OrganizationCardService {
     public DigitalCard create(UUID organizationId, UUID profileId, String label, String headline, String alias,
             UUID holderMembershipId) {
         authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_CARDS_MANAGE);
+        cardService.lockOwner(organizationId);
+        cardService.requireOrganizationQuota(organizationId);
         DigitalCard card = DigitalCard.ofOrganization(organizationId, profileId, cardService.uniquePublicId(), label, headline);
         cardService.requireCompatibleProfile(card, profileId);
         if (alias != null) {

@@ -1,6 +1,6 @@
 # ADR 0004 — Profils professionnels et stockage des médias
 
-- **Statut :** accepté
+- **Statut :** accepté (quota de profils fixé par l'offre : ADR 0012)
 - **Date :** 2026-12-16
 
 ## Contexte

@@ -40,6 +40,16 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
 
     Page<Membership> findByUserIdAndStatus(UUID userId, MembershipStatus status, Pageable pageable);
 
+    long countByOrganizationIdAndStatus(UUID organizationId, MembershipStatus status);
+
+    /**
+     * Verrou transactionnel PostgreSQL propre aux sièges de l'organisation : sérialise invitations et
+     * acceptations pour que la limite de l'offre ne puisse pas être dépassée.
+     */
+    @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended('seats:' || cast(:organizationId as text), 0))) l",
+            nativeQuery = true)
+    long lockSeats(@Param("organizationId") UUID organizationId);
+
     /**
      * Verrouille les propriétaires actifs de l'organisation : sérialise les opérations concurrentes
      * qui pourraient sinon retirer simultanément les deux derniers propriétaires.

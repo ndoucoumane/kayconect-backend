@@ -51,7 +51,8 @@ En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAY
 `KAYCONECT_STORAGE_SECRET_KEY` (le bucket doit exister en production) et
 `KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`) et
 `KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `KAYCONECT_ANALYTICS_COUNTRY_HEADER`
-(en-tête de pays du CDN, `CF-IPCountry` par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
+(en-tête de pays du CDN, `CF-IPCountry` par défaut) et `KAYCONECT_BILLING_MANUAL_INSTRUCTIONS` (consignes
+de règlement des commandes). Le reverse proxy doit router `/p/*` et `/c/*`
 vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
 Variables d'environnement (toutes préfixées `KAYCONECT_`) : voir [.env.example](.env.example).
@@ -79,6 +80,7 @@ src/main/java/com/kayconect/
 ├── publicpage/           # page publique filtrée, liens d'action, vCard
 ├── design/               # Design Studio : modèles versionnés, personnalisation des cartes
 ├── contacts/             # contacts et prospects, suivi, export, formulaire public
+├── subscriptions/        # offres (XOF), abonnements, commandes et paiements, droits et limites
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -101,6 +103,8 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `analytics → cards, authorization, identity, common` ·
 `publicpage → cards, profiles, design, organizations, common` · `design → cards, authorization, common`.
 `contacts → cards, memberships, authorization, identity, mailing, common`.
+`subscriptions → cards, profiles, design, memberships, analytics, organizations, authorization, identity, mailing, common` :
+il implémente les ports de limites déclarés par ces modules, qui n'en dépendent pas ([ADR 0012](docs/adr/0012-subscriptions.md)).
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
@@ -185,10 +189,23 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET · PATCH | `/api/v1/contacts/reminders/due` · `/reminders/{id}` | Mes rappels à traiter · fait / à refaire |
 | GET | `/api/v1/contacts/tags` · `/export.csv` · `/export.vcf` | Tags · export (CSV protégé contre l'injection de formules, vCard) |
 
+### Abonnements (`Authorization: Bearer <accessToken>`) — [ADR 0012](docs/adr/0012-subscriptions.md)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/subscriptions/me` | Mon offre : statut, échéance, limites, consommation, commande en attente |
+| POST | `/api/v1/subscriptions/me/checkout` | Commander une offre personnelle (souscription, renouvellement, changement) : référence et consignes de règlement |
+| GET · POST | `/api/v1/subscriptions/me/payments` · `/payments/{id}/cancel` | Mes commandes et paiements · annuler la commande en attente |
+| POST | `/api/v1/subscriptions/me/cancel` · `/resume` | Résilier à l'échéance · annuler la résiliation |
+| GET · POST | `/api/v1/organizations/{id}/subscription[/checkout\|/payments\|/cancel\|/resume]` | Idem pour l'organisation (`BILLING_MANAGE`, propriétaires) ; offre par siège |
+| GET / PUT | `/api/v1/platform/plans[/{code}]` | Offres : libellés, limites, tarifs, disponibilité (SUPER_ADMIN) |
+| GET · POST | `/api/v1/platform/payments[?status=&reference=]` · `/{id}/confirm` · `/{id}/cancel` | Paiements : confirmer un règlement reçu (active l'offre), annuler (SUPER_ADMIN) |
+
 ### Accès public (sans authentification)
 
 | Méthode | Endpoint | Description |
 |---|---|---|
+| GET | `/api/v1/public/plans[?scope=PERSONAL\|ORGANIZATION]` | Offres disponibles et tarifs (XOF) |
 | GET | `/p/{publicId}?src=qr\|nfc` | URL permanente : enregistre le scan puis redirige vers la page publique |
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |
 | GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement), actions (appel, WhatsApp, email, vCard, partage) et design effectif ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |

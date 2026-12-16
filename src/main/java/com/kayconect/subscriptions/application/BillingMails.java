@@ -1,0 +1,81 @@
+package com.kayconect.subscriptions.application;
+
+import com.kayconect.organizations.OrganizationBranding;
+import com.kayconect.organizations.OrganizationDirectory;
+import com.kayconect.subscriptions.domain.BillingSubject;
+import com.kayconect.subscriptions.domain.Payment;
+import com.kayconect.subscriptions.domain.Plan;
+import com.kayconect.subscriptions.domain.Subscription;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Rédaction des emails d'abonnement (texte brut).
+ */
+@Component
+class BillingMails {
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH)
+            .withZone(ZoneOffset.UTC);
+    private static final String SIGNATURE = "\n\nL'équipe KayConect\nLe contact devient connexion.";
+
+    private final OrganizationDirectory organizationDirectory;
+    private final String frontendBaseUrl;
+
+    BillingMails(OrganizationDirectory organizationDirectory, @Value("${kayconect.frontend.base-url}") String frontendBaseUrl) {
+        this.organizationDirectory = organizationDirectory;
+        this.frontendBaseUrl = frontendBaseUrl.endsWith("/")
+                ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
+                : frontendBaseUrl;
+    }
+
+    BillingMail paymentInstructions(Payment payment, Plan plan) {
+        return new BillingMail(payment.getRequestedBy(), "KayConect — Commande " + payment.getReference(),
+                "Bonjour,\n\nVotre commande de l'offre « " + plan.getName() + " »" + holder(payment.subject())
+                        + " est enregistrée sous la référence " + payment.getReference() + ".\n\n"
+                        + "Montant à régler : " + Amounts.format(payment.getAmount()) + " " + payment.getCurrency()
+                        + " (avant le " + DATE.format(payment.getExpiresAt()) + ").\n\n"
+                        + payment.getInstructions() + SIGNATURE);
+    }
+
+    BillingMail activated(Subscription subscription, Plan plan) {
+        return new BillingMail(subscription.getBillingUserId(), "KayConect — Offre " + plan.getName() + " activée",
+                "Bonjour,\n\nVotre paiement a bien été reçu : l'offre « " + plan.getName() + " »"
+                        + holder(subscription.subject()) + " est active jusqu'au "
+                        + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\nMerci de votre confiance." + SIGNATURE);
+    }
+
+    BillingMail renewalReminder(Subscription subscription, Plan plan) {
+        return new BillingMail(subscription.getBillingUserId(), "KayConect — Votre offre arrive à échéance",
+                "Bonjour,\n\nL'offre « " + plan.getName() + " »" + holder(subscription.subject())
+                        + " arrive à échéance le " + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\n"
+                        + "Pour la renouveler, ouvrez :\n\n" + billingUrl(subscription.subject()) + SIGNATURE);
+    }
+
+    BillingMail ended(Subscription subscription, Plan plan) {
+        return new BillingMail(subscription.getBillingUserId(), "KayConect — Fin de votre offre " + plan.getName(),
+                "Bonjour,\n\nL'offre « " + plan.getName() + " »" + holder(subscription.subject())
+                        + " a pris fin : les limites de l'offre gratuite s'appliquent désormais. Vos profils, cartes "
+                        + "et contacts sont conservés, mais vous ne pouvez plus en créer au-delà de ces limites.\n\n"
+                        + "Pour souscrire de nouveau, ouvrez :\n\n" + billingUrl(subscription.subject()) + SIGNATURE);
+    }
+
+    private String holder(BillingSubject subject) {
+        if (subject.organizationId() == null) {
+            return "";
+        }
+        return organizationDirectory.findActiveBranding(subject.organizationId())
+                .map(OrganizationBranding::name)
+                .map(name -> " de « " + name + " »")
+                .orElse(" de votre organisation");
+    }
+
+    private String billingUrl(BillingSubject subject) {
+        return subject.organizationId() == null
+                ? frontendBaseUrl + "/billing"
+                : frontendBaseUrl + "/organizations/" + subject.organizationId() + "/billing";
+    }
+}

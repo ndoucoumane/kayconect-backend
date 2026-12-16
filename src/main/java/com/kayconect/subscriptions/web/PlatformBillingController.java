@@ -1,0 +1,77 @@
+package com.kayconect.subscriptions.web;
+
+import com.kayconect.common.web.PageResponse;
+import com.kayconect.subscriptions.application.PaymentAdminService;
+import com.kayconect.subscriptions.application.PlanCatalogService;
+import com.kayconect.subscriptions.domain.PaymentStatus;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/platform")
+@Tag(name = "Administration — abonnements", description = "Offres et confirmation des paiements (SUPER_ADMIN)")
+@ApiResponse(responseCode = "401", description = "Non authentifié")
+@ApiResponse(responseCode = "403", description = "Réservé à l'administration KayConect")
+public class PlatformBillingController {
+
+    private final PlanCatalogService catalogService;
+    private final PaymentAdminService paymentAdminService;
+
+    PlatformBillingController(PlanCatalogService catalogService, PaymentAdminService paymentAdminService) {
+        this.catalogService = catalogService;
+        this.paymentAdminService = paymentAdminService;
+    }
+
+    @GetMapping("/plans")
+    @Operation(summary = "Toutes les offres", description = "Y compris celles qui ne sont plus proposées.")
+    List<PlanResponse> plans() {
+        return catalogService.listAll().stream().map(PlanResponse::forAdministration).toList();
+    }
+
+    @PutMapping("/plans/{code}")
+    @Operation(summary = "Modifier une offre", description = "Libellés, limites, tarifs, disponibilité. "
+            + "Les limites s'appliquent aussitôt aux abonnés ; les commandes passées gardent leur montant.")
+    @ApiResponse(responseCode = "404", description = "Offre introuvable")
+    @ApiResponse(responseCode = "422", description = "Tarifs ou sièges incohérents avec le type d'offre")
+    PlanResponse updatePlan(@PathVariable String code, @Valid @RequestBody PlanSettingsRequest request) {
+        return PlanResponse.forAdministration(catalogService.update(code, request.toSettings()));
+    }
+
+    @GetMapping("/payments")
+    @Operation(summary = "Rechercher des paiements", description = "Par statut enregistré et/ou référence de commande.")
+    PageResponse<PaymentResponse> payments(@RequestParam(required = false) PaymentStatus status,
+            @RequestParam(required = false) String reference,
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return PageResponse.from(paymentAdminService.search(status, reference, pageable), PaymentResponse::forAdministration);
+    }
+
+    @PostMapping("/payments/{paymentId}/confirm")
+    @Operation(summary = "Confirmer la réception d'un règlement", description = "Active ou prolonge l'abonnement.")
+    @ApiResponse(responseCode = "404", description = "Paiement introuvable")
+    @ApiResponse(responseCode = "422", description = "Commande déjà réglée, annulée ou expirée")
+    PaymentResponse confirm(@PathVariable UUID paymentId, @Valid @RequestBody(required = false) ConfirmPaymentRequest request) {
+        return PaymentResponse.forAdministration(paymentAdminService.confirm(paymentId,
+                request == null ? null : request.providerReference()));
+    }
+
+    @PostMapping("/payments/{paymentId}/cancel")
+    @Operation(summary = "Annuler une commande en attente")
+    PaymentResponse cancel(@PathVariable UUID paymentId) {
+        return PaymentResponse.forAdministration(paymentAdminService.cancel(paymentId));
+    }
+}

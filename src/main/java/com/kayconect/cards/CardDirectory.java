@@ -63,6 +63,16 @@ public class CardDirectory {
                 .map(this::toReference).toList();
     }
 
+    /** Cartes personnelles non archivées (consommation du quota de l'offre). */
+    public long countCards(UUID userId) {
+        return cardRepository.countByOwnerUserIdAndStatusNot(userId, CardStatus.ARCHIVED);
+    }
+
+    /** Cartes d'entreprise non archivées (consommation du quota de l'offre). */
+    public long countOrganizationCards(UUID organizationId) {
+        return cardRepository.countByOwnerOrganizationIdAndStatusNot(organizationId, CardStatus.ARCHIVED);
+    }
+
     public Optional<CardReference> findPubliclyVisibleByPublicId(String publicId) {
         if (!PublicIds.isWellFormed(publicId)) {
             return Optional.empty();

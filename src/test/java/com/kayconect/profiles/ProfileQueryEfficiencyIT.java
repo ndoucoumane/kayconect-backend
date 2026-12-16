@@ -26,9 +26,9 @@ class ProfileQueryEfficiencyIT extends ProfileApiTestSupport {
 
     @Test
     void listingProfilesWithPhotosUsesAConstantNumberOfQueries() throws Exception {
-        UserSummary few = createActiveUser();
+        UserSummary few = createProUser();
         withPhoto(few, createProfileId(few));
-        UserSummary many = createActiveUser();
+        UserSummary many = createProUser();
         for (int i = 0; i < 3; i++) {
             withPhoto(many, createProfileId(many));
         }
