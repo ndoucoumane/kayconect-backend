@@ -14,6 +14,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     boolean existsByReference(String reference);
 
+    Optional<Payment> findByReference(String reference);
+
     Optional<Payment> findByUserIdAndStatus(UUID userId, PaymentStatus status);
 
     Optional<Payment> findByOrganizationIdAndStatus(UUID organizationId, PaymentStatus status);

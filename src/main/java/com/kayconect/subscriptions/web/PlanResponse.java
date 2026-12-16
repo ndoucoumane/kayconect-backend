@@ -11,12 +11,14 @@ public record PlanResponse(
         String description,
         boolean free,
         @Schema(description = "Tarif et limites de profils et de cartes par siège") boolean perSeat,
+        @Schema(description = "Sur devis : pas de tarif public ni de commande en ligne") boolean quoteOnly,
         int maxProfiles,
         int maxCards,
         @Schema(description = "Sièges d'une organisation (offre non facturée par siège)") Integer maxSeats,
         boolean premiumTemplates,
         @Schema(description = "Jours de statistiques consultables ; absent : sans limite propre à l'offre")
         Integer analyticsHistoryDays,
+        @Schema(description = "Jours d'essai gratuit ; absent : pas d'essai") Integer trialDays,
         @Schema(description = "Prix mensuel (par siège le cas échéant), en unités de la devise") Long monthlyPrice,
         Long yearlyPrice,
         @Schema(example = "XOF") String currency,
@@ -33,8 +35,8 @@ public record PlanResponse(
 
     private static PlanResponse of(Plan plan, boolean administration) {
         return new PlanResponse(plan.getCode(), plan.getScope(), plan.getName(), plan.getDescription(), plan.isFree(),
-                plan.isPerSeat(), plan.getMaxProfiles(), plan.getMaxCards(), plan.getMaxSeats(),
-                plan.isPremiumTemplates(), plan.getAnalyticsHistoryDays(), plan.getMonthlyPrice(),
+                plan.isPerSeat(), plan.isQuoteOnly(), plan.getMaxProfiles(), plan.getMaxCards(), plan.getMaxSeats(),
+                plan.isPremiumTemplates(), plan.getAnalyticsHistoryDays(), plan.getTrialDays(), plan.getMonthlyPrice(),
                 plan.getYearlyPrice(), plan.getCurrency(),
                 administration ? plan.isAvailable() : null, administration ? plan.getDisplayOrder() : null);
     }

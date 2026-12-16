@@ -29,9 +29,17 @@ abstract class SubscriptionTestSupport extends ApiIntegrationTest {
 
     protected ResultActions checkoutRequest(UserSummary actor, UUID organizationId, String planCode, String period,
             Integer seats) throws Exception {
+        return checkoutRequest(actor, organizationId, planCode, period, seats, null);
+    }
+
+    protected ResultActions checkoutRequest(UserSummary actor, UUID organizationId, String planCode, String period,
+            Integer seats, String paymentProvider) throws Exception {
         Map<String, Object> body = new HashMap<>(Map.of("planCode", planCode, "billingPeriod", period));
         if (seats != null) {
             body.put("seats", seats);
+        }
+        if (paymentProvider != null) {
+            body.put("paymentProvider", paymentProvider);
         }
         return mockMvc.perform(post(base(organizationId) + "/checkout").with(as(actor))
                 .contentType(MediaType.APPLICATION_JSON).content(json(body)));
@@ -42,6 +50,16 @@ abstract class SubscriptionTestSupport extends ApiIntegrationTest {
         return readJson(checkoutRequest(actor, organizationId, planCode, period, seats)
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString());
+    }
+
+    protected ResultActions trialRequest(UserSummary actor, UUID organizationId, String planCode, Integer seats)
+            throws Exception {
+        Map<String, Object> body = new HashMap<>(Map.of("planCode", planCode));
+        if (seats != null) {
+            body.put("seats", seats);
+        }
+        return mockMvc.perform(post(base(organizationId) + "/trial").with(as(actor))
+                .contentType(MediaType.APPLICATION_JSON).content(json(body)));
     }
 
     protected ResultActions confirmRequest(UserSummary admin, JsonNode payment) throws Exception {

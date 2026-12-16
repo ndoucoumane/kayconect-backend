@@ -11,5 +11,7 @@ import jakarta.validation.constraints.Size;
 public record CheckoutRequest(
         @Schema(description = "Code de l'offre", example = "PRO") @NotBlank @Size(max = 32) String planCode,
         @NotNull BillingPeriod billingPeriod,
-        @Schema(description = "Nombre de sièges (offre facturée par siège)", example = "10") @Min(1) @Max(1000) Integer seats) {
+        @Schema(description = "Nombre de sièges (offre facturée par siège)", example = "10") @Min(1) @Max(1000) Integer seats,
+        @Schema(description = "Moyen de règlement ; absent : prestataire par défaut", example = "MANUAL") @Size(max = 32)
+        String paymentProvider) {
 }

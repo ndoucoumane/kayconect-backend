@@ -11,6 +11,7 @@ import java.time.Instant;
 public record SubscriptionResponse(
         @Schema(description = "Offre en vigueur (l'offre gratuite sans abonnement en cours)") PlanResponse plan,
         @Schema(description = "Absent sur l'offre gratuite") SubscriptionStatus status,
+        @Schema(description = "Essai gratuit en cours (prend fin à l'échéance, sans délai de grâce)") Boolean trial,
         BillingPeriod billingPeriod,
         @Schema(description = "Sièges commandés (offre par siège)") Integer seats,
         Instant currentPeriodStart,
@@ -39,10 +40,10 @@ public record SubscriptionResponse(
         PaymentResponse pending = overview.pendingPayment() == null ? null : PaymentResponse.from(overview.pendingPayment());
         if (subscription == null) {
             return new SubscriptionResponse(PlanResponse.from(entitlements.plan()), null, null, null, null, null, null,
-                    null, limits, usage, pending);
+                    null, null, limits, usage, pending);
         }
         return new SubscriptionResponse(PlanResponse.from(entitlements.plan()), entitlements.status(),
-                subscription.getBillingPeriod(), entitlements.plan().isPerSeat() ? subscription.getSeats() : null,
+                subscription.isTrial(), subscription.isTrial() ? null : subscription.getBillingPeriod(), entitlements.plan().isPerSeat() ? subscription.getSeats() : null,
                 subscription.getCurrentPeriodStart(), subscription.getCurrentPeriodEnd(),
                 subscription.isCancelAtPeriodEnd(), overview.accessEnd(), limits, usage, pending);
     }

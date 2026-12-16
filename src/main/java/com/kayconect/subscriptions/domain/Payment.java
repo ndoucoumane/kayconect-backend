@@ -3,6 +3,7 @@ package com.kayconect.subscriptions.domain;
 import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -37,6 +38,9 @@ public class Payment extends AuditableEntity {
 
     @Column(name = "seats", nullable = false, updatable = false)
     private int seats;
+
+    @Embedded
+    private NegotiatedLimits negotiatedLimits;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "kind", nullable = false, updatable = false)
@@ -88,17 +92,25 @@ public class Payment extends AuditableEntity {
     @Column(name = "period_end")
     private Instant periodEnd;
 
+    @Column(name = "invoice_id")
+    private UUID invoiceId;
+
     protected Payment() {
     }
 
+    /**
+     * @param negotiatedLimits limites d'un contrat sur devis, ou {@code null}
+     */
     public Payment(String reference, BillingSubject subject, Plan plan, BillingPeriod billingPeriod, int seats,
-            PaymentKind kind, long price, long credit, UUID requestedBy, Instant expiresAt) {
+            NegotiatedLimits negotiatedLimits, PaymentKind kind, long price, long credit, UUID requestedBy,
+            Instant expiresAt) {
         this.reference = Objects.requireNonNull(reference, "reference");
         this.userId = subject.userId();
         this.organizationId = subject.organizationId();
         this.planId = plan.getId();
         this.billingPeriod = Objects.requireNonNull(billingPeriod, "billingPeriod");
         this.seats = seats;
+        this.negotiatedLimits = negotiatedLimits;
         this.kind = Objects.requireNonNull(kind, "kind");
         this.price = price;
         this.credit = Math.min(credit, price);
@@ -131,6 +143,10 @@ public class Payment extends AuditableEntity {
         this.confirmedBy = confirmedByUserId;
         this.periodStart = start;
         this.periodEnd = end;
+    }
+
+    public void invoicedBy(UUID issuedInvoiceId) {
+        this.invoiceId = issuedInvoiceId;
     }
 
     public void cancel(Instant now) {
@@ -180,6 +196,14 @@ public class Payment extends AuditableEntity {
 
     public int getSeats() {
         return seats;
+    }
+
+    public NegotiatedLimits getNegotiatedLimits() {
+        return negotiatedLimits;
+    }
+
+    public UUID getInvoiceId() {
+        return invoiceId;
     }
 
     public PaymentKind getKind() {

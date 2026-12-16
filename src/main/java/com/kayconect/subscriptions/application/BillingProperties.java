@@ -14,6 +14,7 @@ import org.springframework.validation.annotation.Validated;
  * @param renewalReminder     délai avant échéance de l'email de rappel
  * @param manualInstructions  consignes du prestataire manuel ; {@code {reference}}, {@code {amount}} et
  *                            {@code {currency}} sont remplacés
+ * @param defaultProvider     prestataire utilisé pour les nouvelles commandes
  */
 @Validated
 @ConfigurationProperties("kayconect.billing")
@@ -21,5 +22,6 @@ public record BillingProperties(
         @NotNull Duration paymentTtl,
         @NotNull Duration gracePeriod,
         @NotNull Duration renewalReminder,
-        @NotBlank String manualInstructions) {
+        @NotBlank String manualInstructions,
+        @NotBlank String defaultProvider) {
 }

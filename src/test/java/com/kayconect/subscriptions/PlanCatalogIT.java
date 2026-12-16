@@ -22,7 +22,10 @@ class PlanCatalogIT extends SubscriptionTestSupport {
     void availablePlansArePublicAndPricedInXof() throws Exception {
         mockMvc.perform(get("/api/v1/public/plans"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", hasItems("FREE", "PRO", "ORGANIZATION_FREE", "BUSINESS")))
+                .andExpect(jsonPath("$[*].code", hasItems("FREE", "PRO", "ORGANIZATION_FREE", "BUSINESS", "ENTERPRISE")))
+                .andExpect(jsonPath("$[?(@.code == 'PRO')].trialDays", contains(14)))
+                .andExpect(jsonPath("$[?(@.code == 'ENTERPRISE')].quoteOnly", contains(true)))
+                .andExpect(jsonPath("$[?(@.code == 'ENTERPRISE')].monthlyPrice").isEmpty())
                 .andExpect(jsonPath("$[?(@.code == 'PRO')].monthlyPrice", contains(3000)))
                 .andExpect(jsonPath("$[?(@.code == 'PRO')].yearlyPrice", contains(30000)))
                 .andExpect(jsonPath("$[?(@.code == 'PRO')].currency", contains("XOF")))
@@ -33,7 +36,7 @@ class PlanCatalogIT extends SubscriptionTestSupport {
 
         mockMvc.perform(get("/api/v1/public/plans").param("scope", "ORGANIZATION"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", contains("ORGANIZATION_FREE", "BUSINESS")));
+                .andExpect(jsonPath("$[*].code", contains("ORGANIZATION_FREE", "BUSINESS", "ENTERPRISE")));
     }
 
     @Test
@@ -75,6 +78,9 @@ class PlanCatalogIT extends SubscriptionTestSupport {
         free.put("monthlyPrice", 1000);
         free.put("yearlyPrice", 10000);
         updatePlan(admin, "FREE", free).andExpect(jsonPath("$.code").value("PLAN_INVALID"));
+        Map<String, Object> enterprise = settingsOf(plan(admin, "ENTERPRISE"));
+        enterprise.put("trialDays", 14);
+        updatePlan(admin, "ENTERPRISE", enterprise).andExpect(jsonPath("$.code").value("PLAN_INVALID"));
         updatePlan(admin, "UNKNOWN", settingsOf(original)).andExpect(status().isNotFound());
     }
 
@@ -107,7 +113,7 @@ class PlanCatalogIT extends SubscriptionTestSupport {
         for (String field : new String[] {"name", "description"}) {
             settings.put(field, plan.hasNonNull(field) ? plan.get(field).asText() : null);
         }
-        for (String field : new String[] {"maxProfiles", "maxCards", "maxSeats", "analyticsHistoryDays",
+        for (String field : new String[] {"maxProfiles", "maxCards", "maxSeats", "analyticsHistoryDays", "trialDays",
                 "monthlyPrice", "yearlyPrice", "displayOrder"}) {
             settings.put(field, plan.hasNonNull(field) ? plan.get(field).asLong() : null);
         }

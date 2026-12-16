@@ -76,7 +76,7 @@ class SubscriptionDomainTests {
 
     private static Subscription subscription(Instant start, Instant end, long price) {
         Subscription subscription = new Subscription(BillingSubject.personal(UUID.randomUUID()));
-        subscription.start(UUID.randomUUID(), BillingPeriod.MONTHLY, 1, start, end, price, UUID.randomUUID());
+        subscription.start(UUID.randomUUID(), BillingPeriod.MONTHLY, 1, null, start, end, price, UUID.randomUUID());
         return subscription;
     }
 }

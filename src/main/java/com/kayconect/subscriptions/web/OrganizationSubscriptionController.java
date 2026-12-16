@@ -46,7 +46,16 @@ public class OrganizationSubscriptionController {
     @ApiResponse(responseCode = "422", description = "Offre non commandable, sièges manquants ou insuffisants")
     PaymentResponse checkout(@PathVariable UUID organizationId, @Valid @RequestBody CheckoutRequest request) {
         return PaymentResponse.from(subscriptionService.checkout(organizationId, request.planCode(),
-                request.billingPeriod(), request.seats()));
+                request.billingPeriod(), request.seats(), request.paymentProvider()));
+    }
+
+    @PostMapping("/trial")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Démarrer l'essai gratuit d'une offre d'organisation",
+            description = "Une seule fois, avant tout abonnement ; offre par siège : sièges couvrant l'existant.")
+    SubscriptionResponse startTrial(@PathVariable UUID organizationId, @Valid @RequestBody TrialRequest request) {
+        return SubscriptionResponse.from(subscriptionService.startTrial(organizationId, request.planCode(),
+                request.seats()));
     }
 
     @GetMapping("/payments")

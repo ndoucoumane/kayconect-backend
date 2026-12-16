@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -50,6 +52,16 @@ public class PlatformBillingController {
     @ApiResponse(responseCode = "422", description = "Tarifs ou sièges incohérents avec le type d'offre")
     PlanResponse updatePlan(@PathVariable String code, @Valid @RequestBody PlanSettingsRequest request) {
         return PlanResponse.forAdministration(catalogService.update(code, request.toSettings()));
+    }
+
+    @PostMapping("/organizations/{organizationId}/quotes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Établir un contrat sur devis", description = "Offre ENTERPRISE : prix et limites négociés. "
+            + "Crée la commande adressée au propriétaire indiqué ; elle se règle comme toute commande.")
+    @ApiResponse(responseCode = "422", description = "Offre non soumise à devis, destinataire non propriétaire, "
+            + "sièges insuffisants")
+    PaymentResponse createQuote(@PathVariable UUID organizationId, @Valid @RequestBody QuoteRequest request) {
+        return PaymentResponse.forAdministration(paymentAdminService.createQuote(organizationId, request.toCommand()));
     }
 
     @GetMapping("/payments")
