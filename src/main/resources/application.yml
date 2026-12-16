@@ -97,11 +97,18 @@ kayconect:
     default-template-key: kayconect-classic
     # Modèles premium ouverts à tous tant que les abonnements (lot 11) ne sont pas en place.
     premium-open: ${KAYCONECT_DESIGN_PREMIUM_OPEN:true}
-  sharing:
+  analytics:
     # Secret HMAC des empreintes de visiteurs (IP pseudonymisée, renouvelée chaque jour) : 32 caractères minimum.
     visitor-hash-secret: ${KAYCONECT_VISITOR_HASH_SECRET}
-    duplicate-scan-window: 30m
+    duplicate-window: 30m
     max-stats-period: 366d
+    # Événements bruts conservés 13 mois ; les agrégats quotidiens sont conservés sans limite.
+    raw-retention: 396d
+    # En-tête posé par le proxy/CDN de confiance (ex. Cloudflare) ; ignoré s'il est absent.
+    country-header: ${KAYCONECT_ANALYTICS_COUNTRY_HEADER:CF-IPCountry}
+    max-client-events-per-hour: 60
+    # Agrégation quotidienne et purge (UTC).
+    rollup-cron: "0 30 2 * * *"
   mail:
     from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
   storage:

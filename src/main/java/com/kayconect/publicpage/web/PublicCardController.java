@@ -1,11 +1,15 @@
 package com.kayconect.publicpage.web;
 
+import com.kayconect.analytics.CardEventRecorder;
+import com.kayconect.analytics.EventType;
+import com.kayconect.publicpage.application.PublicCardPage;
 import com.kayconect.publicpage.application.PublicCardPageService;
 import com.kayconect.publicpage.application.VCardFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -27,30 +31,33 @@ public class PublicCardController {
     static final MediaType VCARD = new MediaType("text", "vcard", StandardCharsets.UTF_8);
 
     private final PublicCardPageService pageService;
+    private final CardEventRecorder eventRecorder;
 
-    PublicCardController(PublicCardPageService pageService) {
+    PublicCardController(PublicCardPageService pageService, CardEventRecorder eventRecorder) {
         this.pageService = pageService;
+        this.eventRecorder = eventRecorder;
     }
 
     @GetMapping("/{publicId}")
     @Operation(summary = "Contenu public d'une carte", description = "Uniquement les informations publiques du profil.")
     @ApiResponse(responseCode = "200", description = "Carte active")
-    ResponseEntity<PublicCardPageResponse> byPublicId(@PathVariable String publicId) {
-        return respond(PublicCardPageResponse.from(pageService.byPublicId(publicId)));
+    ResponseEntity<PublicCardPageResponse> byPublicId(@PathVariable String publicId, HttpServletRequest request) {
+        return respond(pageService.byPublicId(publicId), request);
     }
 
     @GetMapping("/alias/{alias}")
     @Operation(summary = "Contenu public d'une carte, par son alias")
     @ApiResponse(responseCode = "200", description = "Carte active")
-    ResponseEntity<PublicCardPageResponse> byAlias(@PathVariable String alias) {
-        return respond(PublicCardPageResponse.from(pageService.byAlias(alias)));
+    ResponseEntity<PublicCardPageResponse> byAlias(@PathVariable String alias, HttpServletRequest request) {
+        return respond(pageService.byAlias(alias), request);
     }
 
     @GetMapping(value = "/{publicId}/vcard", produces = "text/vcard")
     @Operation(summary = "Télécharger la fiche contact (.vcf)", description = "vCard 3.0, informations publiques uniquement.")
     @ApiResponse(responseCode = "200", description = "Fichier vCard")
-    ResponseEntity<byte[]> vCard(@PathVariable String publicId) {
+    ResponseEntity<byte[]> vCard(@PathVariable String publicId, HttpServletRequest request) {
         VCardFile file = pageService.vCard(publicId);
+        eventRecorder.recordServerEvent(file.card(), EventType.VCARD_DOWNLOAD, null, request);
         return ResponseEntity.ok()
                 .contentType(VCARD)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
@@ -60,10 +67,11 @@ public class PublicCardController {
     }
 
     /**
-     * Pas de mise en cache : une carte suspendue doit disparaître immédiatement et les URLs de
-     * médias sont temporaires.
+     * Chaque consultation est mesurée. Pas de mise en cache : une carte suspendue doit disparaître
+     * immédiatement et les URLs de médias sont temporaires.
      */
-    private static ResponseEntity<PublicCardPageResponse> respond(PublicCardPageResponse body) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    private ResponseEntity<PublicCardPageResponse> respond(PublicCardPage page, HttpServletRequest request) {
+        eventRecorder.recordServerEvent(page.card(), EventType.VIEW, null, request);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(PublicCardPageResponse.from(page));
     }
 }

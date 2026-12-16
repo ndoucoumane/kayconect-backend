@@ -1,5 +1,7 @@
-package com.kayconect.sharing.domain;
+package com.kayconect.analytics.domain;
 
+import com.kayconect.analytics.EventSource;
+import com.kayconect.analytics.EventType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,13 +15,12 @@ import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
 /**
- * Accès enregistré à l'URL publique d'une carte. Journal en ajout seul : jamais modifié.
- *
- * @see com.kayconect.sharing.application.VisitorFingerprint
+ * Événement public d'une carte. Journal en ajout seul ; les robots et doublons sont conservés mais
+ * marqués, et exclus des indicateurs.
  */
 @Entity
-@Table(name = "card_scans")
-public class CardScan implements Persistable<UUID> {
+@Table(name = "card_events")
+public class CardEvent implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -29,8 +30,12 @@ public class CardScan implements Persistable<UUID> {
     private UUID cardId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "source", nullable = false, updatable = false)
-    private ScanSource source;
+    @Column(name = "type", nullable = false, updatable = false)
+    private EventType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source", updatable = false)
+    private EventSource source;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "device_type", nullable = false, updatable = false)
@@ -42,23 +47,31 @@ public class CardScan implements Persistable<UUID> {
     @Column(name = "duplicate", nullable = false, updatable = false)
     private boolean duplicate;
 
+    @Column(name = "country_code", updatable = false)
+    private String countryCode;
+
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private Instant occurredAt;
 
     @Transient
     private boolean persisted;
 
-    protected CardScan() {
+    protected CardEvent() {
         this.persisted = true;
     }
 
-    public CardScan(UUID cardId, ScanSource source, DeviceType deviceType, String visitorHash, boolean duplicate,
-            Instant occurredAt) {
+    public CardEvent(UUID cardId, EventType type, EventSource source, DeviceType deviceType, String visitorHash,
+            boolean duplicate, String countryCode, Instant occurredAt) {
+        if ((type == EventType.SCAN) != (source != null)) {
+            throw new IllegalArgumentException("A source is required for scans only");
+        }
         this.cardId = Objects.requireNonNull(cardId, "cardId");
-        this.source = Objects.requireNonNull(source, "source");
+        this.type = type;
+        this.source = source;
         this.deviceType = Objects.requireNonNull(deviceType, "deviceType");
         this.visitorHash = Objects.requireNonNull(visitorHash, "visitorHash");
         this.duplicate = duplicate;
+        this.countryCode = countryCode;
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
     }
 
@@ -67,7 +80,6 @@ public class CardScan implements Persistable<UUID> {
         return id;
     }
 
-    /** Toujours nouveau à la création : insertion directe, sans lecture préalable. */
     @Override
     public boolean isNew() {
         return !persisted;
@@ -77,7 +89,11 @@ public class CardScan implements Persistable<UUID> {
         return cardId;
     }
 
-    public ScanSource getSource() {
+    public EventType getType() {
+        return type;
+    }
+
+    public EventSource getSource() {
         return source;
     }
 
@@ -85,12 +101,12 @@ public class CardScan implements Persistable<UUID> {
         return deviceType;
     }
 
-    public String getVisitorHash() {
-        return visitorHash;
-    }
-
     public boolean isDuplicate() {
         return duplicate;
+    }
+
+    public String getCountryCode() {
+        return countryCode;
     }
 
     public Instant getOccurredAt() {

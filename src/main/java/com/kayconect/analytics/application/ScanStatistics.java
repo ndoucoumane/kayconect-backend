@@ -1,4 +1,4 @@
-package com.kayconect.sharing.application;
+package com.kayconect.analytics.application;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -6,11 +6,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Statistiques de scans d'une carte sur une période (jours UTC inclus). Les accès de robots et les
- * doublons sont exclus des compteurs principaux et indiqués à part.
+ * Statistiques de scans d'une carte (contrat du lot 5). Robots et doublons exclus des compteurs.
  *
- * @param uniqueDailyVisitors somme, jour par jour, des visiteurs distincts (les empreintes changent
- *                            chaque jour : un même visiteur revenu deux jours compte deux fois)
+ * @param uniqueDailyVisitors somme, jour par jour, des visiteurs distincts
  */
 public record ScanStatistics(
         UUID cardId,
@@ -27,9 +25,5 @@ public record ScanStatistics(
         List<DailyScans> daily) {
 
     public record DailyScans(LocalDate date, long scans, long qr, long nfc, long link, long uniqueVisitors) {
-
-        static DailyScans empty(LocalDate date) {
-            return new DailyScans(date, 0, 0, 0, 0, 0);
-        }
     }
 }

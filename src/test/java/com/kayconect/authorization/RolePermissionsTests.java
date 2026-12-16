@@ -21,14 +21,14 @@ class RolePermissionsTests {
                 Permission.ORGANIZATION_READ, Permission.ORGANIZATION_UPDATE,
                 Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.ORGANIZATION_PROFILES_READ,
                 Permission.INVITATION_MANAGE, Permission.ORGANIZATION_CARDS_MANAGE, Permission.BRANDING_MANAGE,
-                Permission.TEAM_MANAGE, Permission.CONTACTS_COLLECT, Permission.CONTACTS_MANAGE);
+                Permission.TEAM_MANAGE, Permission.CONTACTS_COLLECT, Permission.CONTACTS_MANAGE, Permission.ANALYTICS_READ);
     }
 
     @Test
     void managerReadsAndOrganizesTeams() {
         assertThat(RolePermissions.permissionsOf(OrganizationRole.MANAGER))
                 .containsExactlyInAnyOrder(Permission.ORGANIZATION_READ, Permission.MEMBER_READ, Permission.TEAM_MANAGE,
-                        Permission.CONTACTS_COLLECT, Permission.CONTACTS_MANAGE);
+                        Permission.CONTACTS_COLLECT, Permission.CONTACTS_MANAGE, Permission.ANALYTICS_READ);
     }
 
     @Test

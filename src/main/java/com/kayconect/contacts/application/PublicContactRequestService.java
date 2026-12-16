@@ -56,7 +56,7 @@ public class PublicContactRequestService {
     private final SecretKeySpec submitterKey;
 
     PublicContactRequestService(CardDirectory cardDirectory, ContactRepository contactRepository, UserService userService,
-            Mailer mailer, @Value("${kayconect.sharing.visitor-hash-secret}") String secret) {
+            Mailer mailer, @Value("${kayconect.analytics.visitor-hash-secret}") String secret) {
         this.cardDirectory = cardDirectory;
         this.contactRepository = contactRepository;
         this.userService = userService;

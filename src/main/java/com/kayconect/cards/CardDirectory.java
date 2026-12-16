@@ -10,6 +10,7 @@ import com.kayconect.common.text.PublicSlugs;
 import com.kayconect.organizations.OrganizationDirectory;
 import com.kayconect.profiles.ProfileDirectory;
 import com.kayconect.profiles.ProfileReference;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,20 @@ public class CardDirectory {
         return toReference(cardAccess.requireManageable(cardId));
     }
 
+    /**
+     * Carte dont l'utilisateur courant peut consulter les statistiques : carte gérable, carte qui lui est
+     * attribuée, ou carte de son organisation s'il dispose de {@code ANALYTICS_READ}.
+     */
+    public CardReference requireStatisticsReadable(UUID cardId) {
+        return toReference(cardAccess.requireStatisticsReadable(cardId));
+    }
+
+    /** Cartes d'une organisation (l'appelant a vérifié les droits). */
+    public List<CardReference> organizationCards(UUID organizationId) {
+        return cardRepository.findByOwnerOrganizationIdOrderByCreatedAtAsc(organizationId).stream()
+                .map(this::toReference).toList();
+    }
+
     public Optional<CardReference> findPubliclyVisibleByPublicId(String publicId) {
         if (!PublicIds.isWellFormed(publicId)) {
             return Optional.empty();
@@ -71,7 +86,8 @@ public class CardDirectory {
     private CardReference toReference(DigitalCard card) {
         return new CardReference(card.getId(), card.getOwnerUserId(), card.getOwnerOrganizationId(),
                 card.getHolderUserId(), card.getProfileId(), card.getPublicId(), card.getAlias(),
-                cardUrls.permanentUrl(card.getPublicId()), cardUrls.aliasUrl(card.getAlias()), card.getHeadline(),
+                cardUrls.permanentUrl(card.getPublicId()), cardUrls.aliasUrl(card.getAlias()), card.getLabel(),
+                card.getHeadline(),
                 card.getStatus() == CardStatus.ARCHIVED);
     }
 }

@@ -148,6 +148,33 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void analyticsEventsAreConstrained() {
+        UUID ownerId = UUID.randomUUID();
+        insertUser(ownerId, "db-" + ownerId + "@kayconect.test");
+        UUID profileId = insertProfile(ownerId, "db-" + UUID.randomUUID());
+        insertCard(ownerId, profileId, "CCCCCCCCCCC1", "ACTIVE", false, null);
+        UUID cardId = jdbcTemplate.queryForObject("select id from digital_cards where public_id = 'CCCCCCCCCCC1'", UUID.class);
+        String hash = "a".repeat(64);
+
+        assertThatThrownBy(() -> insertEvent(cardId, "SCAN", null, hash, null))
+                .as("un scan a toujours une source").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertEvent(cardId, "VIEW", "QR", hash, null))
+                .as("seul un scan a une source").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertEvent(cardId, "VIEW", null, "196.207.10.42", null))
+                .as("aucune IP en clair").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertEvent(cardId, "VIEW", null, hash, "Senegal"))
+                .as("pays ISO").isInstanceOf(DataIntegrityViolationException.class);
+        insertEvent(cardId, "VIEW", null, hash, "SN");
+    }
+
+    private void insertEvent(UUID cardId, String type, String source, String visitorHash, String country) {
+        jdbcTemplate.update("""
+                insert into card_events (id, card_id, type, source, device_type, visitor_hash, duplicate, country_code, occurred_at)
+                values (?, ?, ?, ?, 'MOBILE', ?, false, ?, now())
+                """, UUID.randomUUID(), cardId, type, source, visitorHash, country);
+    }
+
     private void insertCard(UUID ownerId, UUID profileId, String publicId, String status, boolean primary,
             String alias) {
         jdbcTemplate.update("""

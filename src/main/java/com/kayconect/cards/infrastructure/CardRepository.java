@@ -53,6 +53,8 @@ public interface CardRepository extends JpaRepository<DigitalCard, UUID> {
 
     Page<DigitalCard> findByHolderUserId(UUID holderUserId, Pageable pageable);
 
+    List<DigitalCard> findByOwnerOrganizationIdOrderByCreatedAtAsc(UUID organizationId);
+
     List<DigitalCard> findByOwnerOrganizationIdAndHolderUserId(UUID organizationId, UUID holderUserId);
 
     /**

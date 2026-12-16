@@ -1,9 +1,9 @@
-package com.kayconect.sharing;
+package com.kayconect.analytics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kayconect.sharing.application.SharingProperties;
-import com.kayconect.sharing.application.VisitorFingerprint;
+import com.kayconect.analytics.application.AnalyticsProperties;
+import com.kayconect.analytics.application.VisitorFingerprint;
 import java.lang.reflect.Constructor;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -31,8 +31,9 @@ class VisitorFingerprintTests {
     }
 
     private static VisitorFingerprint fingerprint(String secret) throws Exception {
-        Constructor<VisitorFingerprint> constructor = VisitorFingerprint.class.getDeclaredConstructor(SharingProperties.class);
+        Constructor<VisitorFingerprint> constructor = VisitorFingerprint.class.getDeclaredConstructor(AnalyticsProperties.class);
         constructor.setAccessible(true);
-        return constructor.newInstance(new SharingProperties(secret, Duration.ofMinutes(30), Duration.ofDays(366)));
+        return constructor.newInstance(new AnalyticsProperties(secret, Duration.ofMinutes(30), Duration.ofDays(366),
+                Duration.ofDays(396), "CF-IPCountry", 60));
     }
 }

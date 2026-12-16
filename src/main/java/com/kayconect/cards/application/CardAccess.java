@@ -42,6 +42,27 @@ public class CardAccess {
         throw notFound();
     }
 
+    /**
+     * Lecture des statistiques : comme la gestion, plus le titulaire d'une carte d'entreprise et les
+     * membres disposant de {@link Permission#ANALYTICS_READ}.
+     */
+    public DigitalCard requireStatisticsReadable(UUID cardId) {
+        TenantContext context = authorizationService.personalContext();
+        DigitalCard card = cardRepository.findById(cardId).orElseThrow(CardAccess::notFound);
+        if (context.userId().equals(card.getOwnerUserId()) || context.userId().equals(card.getHolderUserId())) {
+            return card;
+        }
+        if (card.isOrganizationOwned()) {
+            TenantContext organization = authorizationService.organizationContext(card.getOwnerOrganizationId());
+            if (organization.hasPermission(Permission.ANALYTICS_READ)
+                    || organization.hasPermission(Permission.ORGANIZATION_CARDS_MANAGE)) {
+                return card;
+            }
+            authorizationService.requirePermission(organization, Permission.ANALYTICS_READ);
+        }
+        throw notFound();
+    }
+
     static ResourceNotFoundException notFound() {
         return new ResourceNotFoundException("CARD_NOT_FOUND", "Carte introuvable.");
     }

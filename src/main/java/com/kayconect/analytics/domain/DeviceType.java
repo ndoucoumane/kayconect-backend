@@ -1,4 +1,4 @@
-package com.kayconect.sharing.domain;
+package com.kayconect.analytics.domain;
 
 import java.util.List;
 import java.util.Locale;

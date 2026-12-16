@@ -1,6 +1,6 @@
 # ADR 0006 — QR Codes, URL publique et statistiques de scans
 
-- **Statut :** accepté
+- **Statut :** accepté (enregistrement et statistiques des scans repris par l'ADR 0011)
 - **Date :** 2026-12-16
 
 ## Contexte
