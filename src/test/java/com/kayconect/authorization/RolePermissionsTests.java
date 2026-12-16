@@ -19,7 +19,7 @@ class RolePermissionsTests {
     void adminManagesOrganizationAndMembersButNotOwners() {
         assertThat(RolePermissions.permissionsOf(OrganizationRole.ORGANIZATION_ADMIN)).containsExactlyInAnyOrder(
                 Permission.ORGANIZATION_READ, Permission.ORGANIZATION_UPDATE,
-                Permission.MEMBER_READ, Permission.MEMBER_MANAGE);
+                Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.ORGANIZATION_PROFILES_READ);
     }
 
     @ParameterizedTest
@@ -32,6 +32,13 @@ class RolePermissionsTests {
     @Test
     void viewerCanOnlyReadTheOrganization() {
         assertThat(RolePermissions.permissionsOf(OrganizationRole.VIEWER)).containsExactly(Permission.ORGANIZATION_READ);
+    }
+
+    @ParameterizedTest
+    @EnumSource(OrganizationRole.class)
+    void onlyOwnerAndAdminCanReadOrganizationProfiles(OrganizationRole role) {
+        assertThat(RolePermissions.grants(role, Permission.ORGANIZATION_PROFILES_READ)).isEqualTo(
+                role == OrganizationRole.ORGANIZATION_OWNER || role == OrganizationRole.ORGANIZATION_ADMIN);
     }
 
     @ParameterizedTest

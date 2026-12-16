@@ -6,11 +6,11 @@ import com.kayconect.authorization.Permission;
 import com.kayconect.authorization.TenantContext;
 import com.kayconect.common.exception.ConflictException;
 import com.kayconect.common.exception.ResourceNotFoundException;
+import com.kayconect.common.text.SlugGenerator;
 import com.kayconect.memberships.MembershipService;
 import com.kayconect.memberships.MembershipView;
 import com.kayconect.organizations.domain.Organization;
 import com.kayconect.organizations.domain.OrganizationDetails;
-import com.kayconect.organizations.domain.SlugGenerator;
 import com.kayconect.organizations.infrastructure.OrganizationRepository;
 import java.util.Map;
 import java.util.UUID;
@@ -95,7 +95,7 @@ public class OrganizationService {
     }
 
     private String generateUniqueSlug(String name) {
-        String base = SlugGenerator.slugify(name);
+        String base = SlugGenerator.slugify(name, "org");
         String candidate = base;
         for (int attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
             if (!organizationRepository.existsBySlug(candidate)) {

@@ -26,6 +26,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   data:
     web:
       pageable:
@@ -83,6 +87,20 @@ kayconect:
     base-url: ${KAYCONECT_FRONTEND_BASE_URL}
   mail:
     from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
+  storage:
+    endpoint: ${KAYCONECT_STORAGE_ENDPOINT}
+    region: ${KAYCONECT_STORAGE_REGION:us-east-1}
+    bucket: ${KAYCONECT_STORAGE_BUCKET:kayconect}
+    access-key: ${KAYCONECT_STORAGE_ACCESS_KEY}
+    secret-key: ${KAYCONECT_STORAGE_SECRET_KEY}
+    path-style-access: ${KAYCONECT_STORAGE_PATH_STYLE:true}
+    create-bucket-if-missing: false
+    presigned-url-ttl: 1h
+  profiles:
+    max-per-user: ${KAYCONECT_PROFILES_MAX_PER_USER:3}
+    max-documents: 10
+    max-photo-size: 5MB
+    max-document-size: 10MB
   auth:
     jwt:
       secret: ${KAYCONECT_JWT_SECRET}

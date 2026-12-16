@@ -21,6 +21,12 @@ logging:
     org.flywaydb: INFO
 
 kayconect:
+  storage:
+    # MinIO (docker compose) : console sur http://localhost:9011
+    endpoint: ${KAYCONECT_STORAGE_ENDPOINT:http://localhost:9010}
+    access-key: ${KAYCONECT_STORAGE_ACCESS_KEY:kayconect}
+    secret-key: ${KAYCONECT_STORAGE_SECRET_KEY:kayconect-dev-secret}
+    create-bucket-if-missing: true
   frontend:
     base-url: ${KAYCONECT_FRONTEND_BASE_URL:http://localhost:3000}
   auth:
