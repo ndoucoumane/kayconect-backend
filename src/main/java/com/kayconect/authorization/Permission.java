@@ -20,5 +20,9 @@ public enum Permission {
     /** Gérer le logo et le design imposé aux cartes de l'entreprise. */
     BRANDING_MANAGE,
     /** Gérer les départements, les équipes et leurs membres. */
-    TEAM_MANAGE
+    TEAM_MANAGE,
+    /** Enregistrer des contacts d'entreprise (prospects rencontrés). */
+    CONTACTS_COLLECT,
+    /** Consulter et gérer tous les contacts d'entreprise, quel que soit leur collecteur. */
+    CONTACTS_MANAGE
 }

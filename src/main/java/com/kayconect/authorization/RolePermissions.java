@@ -23,10 +23,14 @@ public final class RolePermissions {
                 Permission.INVITATION_MANAGE,
                 Permission.ORGANIZATION_CARDS_MANAGE,
                 Permission.BRANDING_MANAGE,
-                Permission.TEAM_MANAGE));
+                Permission.TEAM_MANAGE,
+                Permission.CONTACTS_COLLECT,
+                Permission.CONTACTS_MANAGE));
         MATRIX.put(OrganizationRole.MANAGER, EnumSet.of(
-                Permission.ORGANIZATION_READ, Permission.MEMBER_READ, Permission.TEAM_MANAGE));
-        MATRIX.put(OrganizationRole.MEMBER, EnumSet.of(Permission.ORGANIZATION_READ, Permission.MEMBER_READ));
+                Permission.ORGANIZATION_READ, Permission.MEMBER_READ, Permission.TEAM_MANAGE,
+                Permission.CONTACTS_COLLECT, Permission.CONTACTS_MANAGE));
+        MATRIX.put(OrganizationRole.MEMBER, EnumSet.of(
+                Permission.ORGANIZATION_READ, Permission.MEMBER_READ, Permission.CONTACTS_COLLECT));
         MATRIX.put(OrganizationRole.VIEWER, EnumSet.of(Permission.ORGANIZATION_READ));
     }
 
