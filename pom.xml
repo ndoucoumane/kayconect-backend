@@ -52,6 +52,12 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Modular monolith (annotations uniquement : types de modules, interfaces nommées) -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-api</artifactId>
+        </dependency>
+
         <!-- Security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -1,0 +1,101 @@
+package com.kayconect.support;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kayconect.authorization.OrganizationRole;
+import com.kayconect.common.security.AuthenticatedUser;
+import com.kayconect.identity.CreateUserCommand;
+import com.kayconect.identity.UserService;
+import com.kayconect.identity.UserStatus;
+import com.kayconect.identity.UserSummary;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/**
+ * Outillage des tests d'API : création d'utilisateurs, authentification simulée par le principal
+ * applicatif (le JWT n'arrive qu'au lot 2) et raccourcis pour les organisations et les membres.
+ * Chaque test crée ses propres données (emails uniques) : aucun nettoyage n'est nécessaire.
+ */
+public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    @Autowired
+    protected ObjectMapper objectMapper;
+
+    @Autowired
+    protected UserService userService;
+
+    protected static String uniqueEmail() {
+        return "user-" + UUID.randomUUID() + "@kayconect.test";
+    }
+
+    protected static String uniqueName(String prefix) {
+        return prefix + " " + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    protected UserSummary createUser(UserStatus status) {
+        UserSummary user = userService.createUser(new CreateUserCommand(uniqueEmail(), "Awa", "Diop", null, null));
+        return status == user.status() ? user : userService.changeStatus(user.id(), status);
+    }
+
+    protected UserSummary createActiveUser() {
+        return createUser(UserStatus.ACTIVE);
+    }
+
+    protected static RequestPostProcessor as(UserSummary user) {
+        return authentication(new UsernamePasswordAuthenticationToken(new AuthenticatedUser(user.id()), null, List.of()));
+    }
+
+    /** Exécute un appel de service direct avec l'utilisateur donné comme principal courant. */
+    protected static <T> T runAs(UserSummary user, Callable<T> action) throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new AuthenticatedUser(user.id()), null, List.of()));
+        try {
+            return action.call();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    protected String json(Object body) throws Exception {
+        return objectMapper.writeValueAsString(body);
+    }
+
+    protected JsonNode readJson(String content) throws Exception {
+        return objectMapper.readTree(content);
+    }
+
+    protected UUID createOrganization(UserSummary owner) throws Exception {
+        String response = mockMvc.perform(post("/api/v1/organizations").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", uniqueName("Org")))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(readJson(response).get("id").asText());
+    }
+
+    /** Ajoute {@code member} à l'organisation et renvoie l'identifiant du membership. */
+    protected UUID addMember(UserSummary actor, UUID organizationId, UserSummary member, OrganizationRole role)
+            throws Exception {
+        String response = mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationId).with(as(actor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", member.email(), "role", role.name()))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(readJson(response).get("membershipId").asText());
+    }
+}

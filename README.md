@@ -57,7 +57,12 @@ En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml
 ```
 src/main/java/com/kayconect/
 ├── KayconectApplication.java
-└── core/                 # module transverse (configuration sécurité, OpenAPI)
+├── common/               # noyau partagé : erreurs RFC 9457, audit, pagination, validations
+├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
+├── identity/             # utilisateurs (statut du compte, rôle plateforme)
+├── authorization/        # contexte tenant, rôles d'organisation, permissions
+├── memberships/          # appartenance utilisateur ↔ organisation
+└── organizations/        # organisations (informations légales, identité visuelle, paramètres)
 src/main/resources/
 ├── application*.yml      # configuration par profil
 └── db/migration/         # migrations Flyway
@@ -65,6 +70,28 @@ docs/adr/                 # décisions d'architecture
 ```
 
 Chaque nouveau module métier est un sous-package direct de `com.kayconect`.
+
+Graphe de dépendances (vérifié par `ModularityTests`) :
+`identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
+`organizations → memberships, authorization, common`.
+
+## API (v1)
+
+| Méthode | Endpoint | Permission |
+|---|---|---|
+| POST | `/api/v1/organizations` | compte actif (le créateur devient owner) |
+| GET | `/api/v1/organizations` | compte actif (mes organisations) |
+| GET | `/api/v1/organizations/{id}` | `ORGANIZATION_READ` |
+| PUT | `/api/v1/organizations/{id}` | `ORGANIZATION_UPDATE` |
+| GET | `/api/v1/organizations/{id}/members` | `MEMBER_READ` |
+| POST | `/api/v1/organizations/{id}/members` | `MEMBER_MANAGE` (+ `MEMBER_MANAGE_OWNERS` pour un owner) |
+| PATCH | `/api/v1/organizations/{id}/members/{membershipId}` | idem |
+| DELETE | `/api/v1/organizations/{id}/members/{membershipId}` | idem |
+
+Toutes les erreurs suivent RFC 9457 (Problem Details) avec une propriété `code` stable.
+Multi-tenant et autorisations : voir [ADR 0002](docs/adr/0002-multi-tenancy-and-authorization.md).
+
+> L'authentification (JWT) arrive au lot 2 : d'ici là, les endpoints `/api/v1/**` répondent 401.
 
 ## Contribuer
 
