@@ -57,6 +57,11 @@ public class CardDirectory {
         return toReference(cardAccess.requireStatisticsReadable(cardId));
     }
 
+    /** Carte par identifiant, sans contrôle d'accès (l'appelant vérifie le propriétaire). */
+    public Optional<CardReference> find(UUID cardId) {
+        return cardRepository.findById(cardId).map(this::toReference);
+    }
+
     /** Cartes d'une organisation (l'appelant a vérifié les droits). */
     public List<CardReference> organizationCards(UUID organizationId) {
         return cardRepository.findByOwnerOrganizationIdOrderByCreatedAtAsc(organizationId).stream()

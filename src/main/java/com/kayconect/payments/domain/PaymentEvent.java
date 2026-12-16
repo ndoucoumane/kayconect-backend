@@ -1,6 +1,7 @@
-package com.kayconect.subscriptions.domain;
+package com.kayconect.payments.domain;
 
 import com.kayconect.common.persistence.AuditableEntity;
+import com.kayconect.payments.PaymentEventResult;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,8 +28,11 @@ public class PaymentEvent extends AuditableEntity {
     @Column(name = "reference", nullable = false, updatable = false)
     private String reference;
 
-    @Column(name = "payment_id", updatable = false)
-    private UUID paymentId;
+    @Column(name = "order_type", updatable = false)
+    private String orderType;
+
+    @Column(name = "order_id", updatable = false)
+    private UUID orderId;
 
     @Column(name = "outcome", nullable = false, updatable = false)
     private String outcome;
@@ -49,12 +53,17 @@ public class PaymentEvent extends AuditableEntity {
     protected PaymentEvent() {
     }
 
-    public PaymentEvent(String provider, String eventId, String reference, UUID paymentId, String outcome, long amount,
-            String currency, PaymentEventResult result, Instant receivedAt) {
+    /**
+     * @param orderType nature de la commande concernée, ou {@code null} si la référence est inconnue
+     * @param orderId   commande concernée, ou {@code null} si la référence est inconnue
+     */
+    public PaymentEvent(String provider, String eventId, String reference, String orderType, UUID orderId,
+            String outcome, long amount, String currency, PaymentEventResult result, Instant receivedAt) {
         this.provider = Objects.requireNonNull(provider, "provider");
         this.eventId = Objects.requireNonNull(eventId, "eventId");
         this.reference = Objects.requireNonNull(reference, "reference");
-        this.paymentId = paymentId;
+        this.orderType = orderType;
+        this.orderId = orderId;
         this.outcome = Objects.requireNonNull(outcome, "outcome");
         this.amount = amount;
         this.currency = Objects.requireNonNull(currency, "currency");

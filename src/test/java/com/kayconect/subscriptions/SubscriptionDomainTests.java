@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kayconect.common.exception.BusinessRuleException;
-import com.kayconect.subscriptions.application.Amounts;
+import com.kayconect.common.text.Amounts;
 import com.kayconect.subscriptions.domain.BillingPeriod;
 import com.kayconect.subscriptions.domain.BillingSubject;
 import com.kayconect.subscriptions.domain.Subscription;

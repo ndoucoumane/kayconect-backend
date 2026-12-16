@@ -3,7 +3,7 @@ package com.kayconect.support;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kayconect.common.exception.UnauthorizedException;
-import com.kayconect.subscriptions.application.PaymentProvider;
+import com.kayconect.payments.PaymentProvider;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

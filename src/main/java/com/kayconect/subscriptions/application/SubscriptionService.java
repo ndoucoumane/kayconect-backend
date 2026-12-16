@@ -6,6 +6,8 @@ import com.kayconect.cards.CardDirectory;
 import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.memberships.MembershipService;
+import com.kayconect.payments.PaymentProvider;
+import com.kayconect.payments.PaymentProviders;
 import com.kayconect.profiles.ProfileDirectory;
 import com.kayconect.subscriptions.domain.BillingPeriod;
 import com.kayconect.subscriptions.domain.BillingSubject;
@@ -25,7 +27,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -115,9 +116,7 @@ public class SubscriptionService {
             String paymentProvider) {
         Actor actor = requireActor(organizationId);
         BillingSubject subject = actor.subject();
-        PaymentProvider provider = paymentProvider == null
-                ? paymentProviders.defaultProvider()
-                : paymentProviders.require(paymentProvider.toUpperCase(Locale.ROOT));
+        PaymentProvider provider = paymentProviders.resolve(paymentProvider);
         subscriptionRepository.lockSubject(subject.id());
         Plan plan = requirePublicPlan(subject, planCode);
         int seatCount = resolveSeats(plan, subject, seats);
@@ -320,7 +319,7 @@ public class SubscriptionService {
 
     private String uniqueReference() {
         for (int attempt = 0; attempt < MAX_REFERENCE_ATTEMPTS; attempt++) {
-            StringBuilder candidate = new StringBuilder("KC-");
+            StringBuilder candidate = new StringBuilder(SubscriptionPayableOrders.REFERENCE_PREFIX);
             for (int i = 0; i < 8; i++) {
                 candidate.append(REFERENCE_ALPHABET.charAt(RANDOM.nextInt(REFERENCE_ALPHABET.length())));
             }

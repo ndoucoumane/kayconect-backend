@@ -1,8 +1,8 @@
-package com.kayconect.subscriptions.infrastructure;
+package com.kayconect.payments.infrastructure;
 
-import com.kayconect.subscriptions.application.Amounts;
-import com.kayconect.subscriptions.application.BillingProperties;
-import com.kayconect.subscriptions.application.PaymentProvider;
+import com.kayconect.common.text.Amounts;
+import com.kayconect.payments.PaymentProvider;
+import com.kayconect.payments.application.PaymentsProperties;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,9 +12,9 @@ import org.springframework.stereotype.Component;
 @Component
 class ManualPaymentProvider implements PaymentProvider {
 
-    private final BillingProperties properties;
+    private final PaymentsProperties properties;
 
-    ManualPaymentProvider(BillingProperties properties) {
+    ManualPaymentProvider(PaymentsProperties properties) {
         this.properties = properties;
     }
 

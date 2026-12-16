@@ -5,7 +5,7 @@
  *
  * <p>Les autres modules n'en dépendent pas : ils déclarent des ports ({@code CardQuotaPolicy},
  * {@code ProfileQuotaPolicy}, {@code TemplateAccessPolicy}, {@code SeatPolicy},
- * {@code AnalyticsHistoryPolicy}) que ce module implémente. L'encaissement passe par le port
- * {@code PaymentProvider} ; le prestataire {@code MANUAL} attend la confirmation de l'administration.
+ * {@code AnalyticsHistoryPolicy}) que ce module implémente. L'encaissement passe par le module Payments
+ * (commandes de référence {@code KC-XXXXXXXX}) ; chaque paiement non nul est facturé (module Invoicing).
  */
 package com.kayconect.subscriptions;

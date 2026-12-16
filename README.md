@@ -52,7 +52,7 @@ En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAY
 `KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`) et
 `KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `KAYCONECT_ANALYTICS_COUNTRY_HEADER`
 (en-tête de pays du CDN, `CF-IPCountry` par défaut), `KAYCONECT_BILLING_MANUAL_INSTRUCTIONS` (consignes
-de règlement des commandes) et les mentions de facturation `KAYCONECT_INVOICE_SELLER_*` (raison sociale, adresse,
+de règlement des commandes), `KAYCONECT_PICKUP_ADDRESS` (point de retrait des cartes physiques) et les mentions de facturation `KAYCONECT_INVOICE_SELLER_*` (raison sociale, adresse,
 NINEA, RCCM, email) et `KAYCONECT_INVOICE_TAX_RATE_BP` (taxe incluse, 0 par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
 vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
@@ -82,7 +82,9 @@ src/main/java/com/kayconect/
 ├── design/               # Design Studio : modèles versionnés, personnalisation des cartes
 ├── contacts/             # contacts et prospects, suivi, export, formulaire public
 ├── subscriptions/        # offres (XOF), essais, devis, abonnements, commandes et paiements, droits et limites
+├── payments/             # prestataires d'encaissement, notifications signées idempotentes
 ├── invoicing/            # factures numérotées sans trou, immuables, PDF
+├── physicalcards/        # cartes physiques : catalogue, stock, livraison, commandes, suivi, exemplaires
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -106,8 +108,10 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `publicpage → cards, profiles, design, organizations, common` · `design → cards, authorization, common`.
 `contacts → cards, memberships, authorization, identity, mailing, common`.
 `invoicing → organizations, identity, storage, authorization, common` ([ADR 0013](docs/adr/0013-invoicing.md)).
-`subscriptions → invoicing, cards, profiles, design, memberships, analytics, organizations, authorization, identity, mailing, common` :
+`payments → common` : chaque module vendeur implémente son port `PayableOrders` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
+`subscriptions → payments, invoicing, cards, profiles, design, memberships, analytics, organizations, authorization, identity, mailing, common` :
 il implémente les ports de limites déclarés par ces modules, qui n'en dépendent pas ([ADR 0012](docs/adr/0012-subscriptions.md)).
+`physicalcards → payments, invoicing, cards, authorization, identity, mailing, common` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
@@ -208,12 +212,27 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET | `/api/v1/invoices[?organizationId=]` · `/{id}` · `/{id}/pdf` | Factures personnelles ou de l'organisation (`BILLING_MANAGE`), détail, PDF ([ADR 0013](docs/adr/0013-invoicing.md)) |
 | GET | `/api/v1/platform/invoices[?number=]` | Toutes les factures (SUPER_ADMIN) |
 
+### Cartes physiques (`Authorization: Bearer <accessToken>`) — [ADR 0014](docs/adr/0014-physical-card-orders.md)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/card-orders` | Commander des cartes (réglées d'avance) : supports, quantités, carte numérique liée et mentions imprimées par ligne, livraison (zone) ou retrait ; réserve le stock, renvoie référence et consignes |
+| GET | `/api/v1/card-orders[?organizationId=]` · `/{id}` | Mes commandes ou celles de l'organisation (`BILLING_MANAGE`) · détail et suivi (lignes, statuts, facture, exemplaires) |
+| POST | `/api/v1/card-orders/{id}/cancel` | Annuler une commande non réglée (stock rendu) |
+| GET | `/api/v1/physical-cards[?organizationId=]` | Mes cartes physiques : numéro de série, carte numérique liée, URL portée, statut |
+| GET / POST / PUT | `/api/v1/platform/card-products[/{code}]` | Supports : matière, technologie, prix, disponibilité, stock (SUPER_ADMIN) |
+| GET · POST | `/api/v1/platform/card-products/{code}/stock-movements` | Historique du stock · réapprovisionnement ou ajustement (SUPER_ADMIN) |
+| GET / POST / PUT | `/api/v1/platform/delivery-zones[/{code}]` | Zones de livraison et forfaits (SUPER_ADMIN) |
+| GET | `/api/v1/platform/card-orders[?status=&reference=]` · `/{id}` | Commandes (SUPER_ADMIN) |
+| POST | `/api/v1/platform/card-orders/{id}/confirm-payment` · `/cancel` · `/status` | Confirmer un règlement (facture et exemplaires), annuler avant paiement, faire progresser (fabrication, expédition, retrait, remise) |
+
 ### Accès public (sans authentification)
 
 | Méthode | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/public/plans[?scope=PERSONAL\|ORGANIZATION]` | Offres disponibles et tarifs (XOF) |
-| POST | `/api/v1/public/payments/{provider}/notifications` | Notification signée d'un prestataire de paiement (idempotente) |
+| GET | `/api/v1/public/card-products` · `/api/v1/public/delivery-zones` | Supports de cartes physiques proposés (prix, en stock) · zones de livraison et forfaits |
+| POST | `/api/v1/public/payments/{provider}/notifications` | Notification signée d'un prestataire de paiement (idempotente) : abonnements (`KC-…`) et commandes de cartes (`CMD-…`) |
 | GET | `/p/{publicId}?src=qr\|nfc` | URL permanente : enregistre le scan puis redirige vers la page publique |
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |
 | GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement), actions (appel, WhatsApp, email, vCard, partage) et design effectif ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |

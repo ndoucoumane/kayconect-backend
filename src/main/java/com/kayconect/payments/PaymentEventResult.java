@@ -1,10 +1,10 @@
-package com.kayconect.subscriptions.domain;
+package com.kayconect.payments;
 
 /**
  * Suite donnée à une notification de paiement.
  */
 public enum PaymentEventResult {
-    /** Règlement constaté : l'abonnement est activé ou prolongé. */
+    /** Règlement constaté : la commande est réglée. */
     APPLIED,
     /** Échec de règlement signalé : la commande reste payable jusqu'à son échéance. */
     FAILURE_RECORDED,

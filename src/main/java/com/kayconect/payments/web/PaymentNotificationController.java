@@ -1,7 +1,7 @@
-package com.kayconect.subscriptions.web;
+package com.kayconect.payments.web;
 
-import com.kayconect.subscriptions.application.PaymentEventService;
-import com.kayconect.subscriptions.domain.PaymentEventResult;
+import com.kayconect.payments.PaymentEventResult;
+import com.kayconect.payments.application.PaymentEventService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Tag(name = "Abonnements")
+@Tag(name = "Paiements", description = "Notifications des prestataires de paiement")
 public class PaymentNotificationController {
 
     private final PaymentEventService eventService;
