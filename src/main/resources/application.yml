@@ -78,7 +78,7 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
-  paths-to-match: /api/**
+  paths-to-match: /api/**, /p/**, /c/**
 
 kayconect:
   api:
@@ -90,6 +90,11 @@ kayconect:
     base-url: ${KAYCONECT_PUBLIC_BASE_URL}
   cards:
     max-per-user: ${KAYCONECT_CARDS_MAX_PER_USER:5}
+  sharing:
+    # Secret HMAC des empreintes de visiteurs (IP pseudonymisée, renouvelée chaque jour) : 32 caractères minimum.
+    visitor-hash-secret: ${KAYCONECT_VISITOR_HASH_SECRET}
+    duplicate-scan-window: 30m
+    max-stats-period: 366d
   mail:
     from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
   storage:

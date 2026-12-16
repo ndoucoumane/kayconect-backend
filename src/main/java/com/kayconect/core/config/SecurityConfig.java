@@ -16,7 +16,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * Configuration de sécurité (secure by default).
  *
  * <p>API stateless authentifiée par JWT Bearer (resource server). Seuls la santé, la documentation
- * les endpoints d'authentification et la consultation publique des cartes ({@code GET}) sont publics ;
+ * les endpoints d'authentification et la consultation publique des cartes ({@code GET /api/v1/public/**},
+ * {@code GET /p/*}, {@code GET /c/*}) sont publics ;
  * toute autre requête exige un access token
  * valide dont la session est active.
  */
@@ -38,6 +39,9 @@ public class SecurityConfig {
 
     /** Consultation publique des cartes (QR Code, NFC, lien partagé) : lecture seule. */
     static final String PUBLIC_READ_ENDPOINTS = "/api/v1/public/**";
+
+    /** URLs permanentes des cartes (QR Code, NFC, partage) : enregistrement puis redirection. */
+    static final String[] PUBLIC_CARD_URLS = {"/p/*", "/c/*"};
 
     @Bean
     SecurityFilterChain securityFilterChain(
@@ -63,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_READ_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_CARD_URLS).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }

@@ -1,0 +1,64 @@
+package com.kayconect.cards;
+
+import com.kayconect.cards.application.CardUrls;
+import com.kayconect.cards.domain.CardStatus;
+import com.kayconect.cards.domain.DigitalCard;
+import com.kayconect.cards.domain.PublicIds;
+import com.kayconect.cards.infrastructure.CardRepository;
+import com.kayconect.common.text.PublicSlugs;
+import com.kayconect.profiles.ProfileDirectory;
+import com.kayconect.profiles.ProfileReference;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * API publique du module Cards, en lecture seule.
+ *
+ * <p>Règle de visibilité publique (unique source de vérité) : une carte est exposée si elle est
+ * {@code ACTIVE} et que son profil est actif.
+ */
+@Service
+@Transactional(readOnly = true)
+public class CardDirectory {
+
+    private final CardRepository cardRepository;
+    private final ProfileDirectory profileDirectory;
+    private final CardUrls cardUrls;
+
+    CardDirectory(CardRepository cardRepository, ProfileDirectory profileDirectory, CardUrls cardUrls) {
+        this.cardRepository = cardRepository;
+        this.profileDirectory = profileDirectory;
+        this.cardUrls = cardUrls;
+    }
+
+    /** Carte appartenant à l'utilisateur donné (l'appelant a vérifié l'identité de l'utilisateur). */
+    public Optional<CardReference> findOwned(UUID cardId, UUID ownerUserId) {
+        return cardRepository.findByIdAndOwnerUserId(cardId, ownerUserId).map(this::toReference);
+    }
+
+    public Optional<CardReference> findPubliclyVisibleByPublicId(String publicId) {
+        if (!PublicIds.isWellFormed(publicId)) {
+            return Optional.empty();
+        }
+        return cardRepository.findByPublicId(publicId).filter(this::isPubliclyVisible).map(this::toReference);
+    }
+
+    public Optional<CardReference> findPubliclyVisibleByAlias(String alias) {
+        if (PublicSlugs.check(alias).isPresent()) {
+            return Optional.empty();
+        }
+        return cardRepository.findByAlias(alias).filter(this::isPubliclyVisible).map(this::toReference);
+    }
+
+    private boolean isPubliclyVisible(DigitalCard card) {
+        return card.isPubliclyVisible()
+                && profileDirectory.find(card.getProfileId()).map(ProfileReference::active).orElse(false);
+    }
+
+    private CardReference toReference(DigitalCard card) {
+        return new CardReference(card.getId(), card.getOwnerUserId(), card.getProfileId(), card.getPublicId(),
+                card.getAlias(), cardUrls.permanentUrl(card.getPublicId()), card.getStatus() == CardStatus.ARCHIVED);
+    }
+}
