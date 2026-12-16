@@ -14,7 +14,6 @@ public record OrganizationDetails(
         String addressLine,
         String city,
         String countryCode,
-        String logoUrl,
         String brandColor,
         OrganizationSettings settings) {
 }

@@ -79,7 +79,7 @@ class TenantIsolationIT extends ApiIntegrationTest {
     void foreignMembersCannotBeListedOrManaged() throws Exception {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", organizationB).with(as(alice)))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationB).with(as(alice))
+        mockMvc.perform(post("/api/v1/organizations/{id}/invitations", organizationB).with(as(alice))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", alice.email(), "role", "ORGANIZATION_OWNER"))))
                 .andExpect(status().isNotFound());

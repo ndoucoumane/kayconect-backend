@@ -18,7 +18,12 @@ public record PublicCardPageResponse(
         String headline,
         Profile profile,
         Actions actions,
-        @Schema(description = "Design effectif de la carte (modèle et personnalisations)") Design design) {
+        @Schema(description = "Design effectif de la carte (modèle et personnalisations)") Design design,
+        @Schema(description = "Carte d'entreprise : identité de l'organisation") Organization organization) {
+
+    public record Organization(String name, @Schema(description = "URL temporaire (1 h)") String logoUrl,
+            String brandColor) {
+    }
 
     public record Design(String templateKey, int templateVersion, DesignConfig config) {
     }
@@ -99,6 +104,8 @@ public record PublicCardPageResponse(
                                 .map(doc -> new Document(doc.title(), doc.contentType(), doc.sizeBytes(), doc.url())).toList()),
                 new Actions(actions.call(), actions.whatsapp(), actions.email(), actions.website(), actions.vcard(),
                         actions.share()),
-                new Design(page.design().templateKey(), page.design().templateVersion(), page.design().config()));
+                new Design(page.design().templateKey(), page.design().templateVersion(), page.design().config()),
+                page.organization() == null ? null : new Organization(page.organization().name(),
+                        page.organization().logoUrl(), page.organization().brandColor()));
     }
 }

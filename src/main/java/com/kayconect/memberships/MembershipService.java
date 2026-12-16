@@ -38,6 +38,17 @@ public class MembershipService implements OrganizationRoleProvider {
         return membershipRepository.save(membership).toView();
     }
 
+    /** L'utilisateur est-il membre actif de l'organisation ? */
+    public boolean isActiveMember(UUID organizationId, UUID userId) {
+        return membershipRepository.existsByOrganizationIdAndUserIdAndStatus(organizationId, userId, MembershipStatus.ACTIVE);
+    }
+
+    /** Membre actif désigné par son appartenance, dans l'organisation donnée. */
+    public Optional<MembershipView> findActiveMembership(UUID organizationId, UUID membershipId) {
+        return membershipRepository.findByIdAndOrganizationIdAndStatus(membershipId, organizationId, MembershipStatus.ACTIVE)
+                .map(Membership::toView);
+    }
+
     @Override
     public Optional<OrganizationRole> findActiveRole(UUID organizationId, UUID userId) {
         return membershipRepository

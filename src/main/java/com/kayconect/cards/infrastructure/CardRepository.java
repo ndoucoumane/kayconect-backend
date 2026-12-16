@@ -2,6 +2,7 @@ package com.kayconect.cards.infrastructure;
 
 import com.kayconect.cards.domain.CardStatus;
 import com.kayconect.cards.domain.DigitalCard;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -37,6 +38,22 @@ public interface CardRepository extends JpaRepository<DigitalCard, UUID> {
             @Param("status") CardStatus status,
             @Param("profileId") UUID profileId,
             Pageable pageable);
+
+    @Query("""
+            select c from DigitalCard c
+            where c.ownerOrganizationId = :organizationId
+              and (:status is null or c.status = :status)
+              and (:holderUserId is null or c.holderUserId = :holderUserId)
+            """)
+    Page<DigitalCard> searchOrganization(
+            @Param("organizationId") UUID organizationId,
+            @Param("status") CardStatus status,
+            @Param("holderUserId") UUID holderUserId,
+            Pageable pageable);
+
+    Page<DigitalCard> findByHolderUserId(UUID holderUserId, Pageable pageable);
+
+    List<DigitalCard> findByOwnerOrganizationIdAndHolderUserId(UUID organizationId, UUID holderUserId);
 
     /**
      * Verrou transactionnel PostgreSQL propre aux cartes d'un utilisateur : sérialise créations,

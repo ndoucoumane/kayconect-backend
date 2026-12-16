@@ -21,7 +21,6 @@ public record CreateOrganizationRequest(
         @Size(max = 255) String addressLine,
         @Size(max = 100) String city,
         @Schema(example = "SN") @CountryCode String countryCode,
-        @Size(max = 512) @Pattern(regexp = ValidationPatterns.HTTPS_URL) String logoUrl,
         @Schema(example = "#0A66C2") @Pattern(regexp = ValidationPatterns.HEX_COLOR) String brandColor,
         @Valid OrganizationSettingsPayload settings,
         @Schema(description = "Identifiant d'URL non modifiable ; généré à partir du nom s'il est absent",
@@ -30,6 +29,6 @@ public record CreateOrganizationRequest(
 
     OrganizationDetails toDetails() {
         return new OrganizationDetails(name, legalName, registrationNumber, taxId, email, phone, website,
-                addressLine, city, countryCode, logoUrl, brandColor, settings == null ? null : settings.toSettings());
+                addressLine, city, countryCode, brandColor, settings == null ? null : settings.toSettings());
     }
 }

@@ -12,5 +12,13 @@ public enum Permission {
     /** Ajouter, modifier ou retirer un propriétaire de l'organisation. */
     MEMBER_MANAGE_OWNERS,
     /** Consulter les profils professionnels associés à l'organisation. */
-    ORGANIZATION_PROFILES_READ
+    ORGANIZATION_PROFILES_READ,
+    /** Inviter des collaborateurs, renvoyer ou révoquer une invitation. */
+    INVITATION_MANAGE,
+    /** Créer et gérer les profils et cartes de l'entreprise, les attribuer aux collaborateurs. */
+    ORGANIZATION_CARDS_MANAGE,
+    /** Gérer le logo et le design imposé aux cartes de l'entreprise. */
+    BRANDING_MANAGE,
+    /** Gérer les départements, les équipes et leurs membres. */
+    TEAM_MANAGE
 }

@@ -23,6 +23,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+/**
+ * Gestion des membres (rôles, retrait, départ). L'entrée dans une organisation passe par
+ * invitation : voir {@code InvitationApiIT}.
+ */
 class MembershipApiIT extends ApiIntegrationTest {
 
     @Autowired
@@ -38,89 +42,42 @@ class MembershipApiIT extends ApiIntegrationTest {
     }
 
     @Test
-    void ownerAddsAndListsMembers() throws Exception {
+    void listsMembersWithRoleFilter() throws Exception {
         UserSummary member = createActiveUser();
-
-        mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationId).with(as(owner))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("email", member.email().toUpperCase(), "role", "MEMBER"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.userId").value(member.id().toString()))
-                .andExpect(jsonPath("$.email").value(member.email()))
-                .andExpect(jsonPath("$.role").value("MEMBER"))
-                .andExpect(jsonPath("$.joinedAt").exists());
+        addMember(owner, organizationId, member, OrganizationRole.MEMBER);
 
         mockMvc.perform(get("/api/v1/organizations/{id}/members", organizationId).with(as(owner)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].userId").value(owner.id().toString()))
                 .andExpect(jsonPath("$.content[0].role").value("ORGANIZATION_OWNER"))
-                .andExpect(jsonPath("$.content[1].userId").value(member.id().toString()));
+                .andExpect(jsonPath("$.content[1].email").value(member.email()))
+                .andExpect(jsonPath("$.content[1].teams", hasSize(0)));
         mockMvc.perform(get("/api/v1/organizations/{id}/members", organizationId).param("role", "MEMBER").with(as(owner)))
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].userId").value(member.id().toString()));
     }
 
     @Test
-    void userCannotBeAddedTwice() throws Exception {
-        UserSummary member = createActiveUser();
-        addMember(owner, organizationId, member, OrganizationRole.MEMBER);
-
-        addRequest(owner, member.email(), OrganizationRole.VIEWER)
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("MEMBERSHIP_ALREADY_EXISTS"));
-    }
-
-    @Test
-    void unknownEmailIsNotFound() throws Exception {
-        addRequest(owner, uniqueEmail(), OrganizationRole.MEMBER)
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
-    }
-
-    @Test
-    void suspendedOrDeactivatedAccountsCannotJoin() throws Exception {
-        for (UserStatus status : new UserStatus[] {UserStatus.SUSPENDED, UserStatus.DEACTIVATED}) {
-            addRequest(owner, createUser(status).email(), OrganizationRole.MEMBER)
-                    .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.code").value("USER_NOT_ELIGIBLE"));
-        }
-    }
-
-    @Test
-    void pendingAccountCanBeAdded() throws Exception {
-        addRequest(owner, createUser(UserStatus.PENDING_VERIFICATION).email(), OrganizationRole.MEMBER)
-                .andExpect(status().isCreated());
-    }
-
-    @Test
-    void invalidRoleIsRejected() throws Exception {
+    void directAdditionIsNoLongerPossible() throws Exception {
         mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationId).with(as(owner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("email", createActiveUser().email(), "role", "SUPER_ADMIN"))))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationId).with(as(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("email", "invalid"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+                        .content(json(Map.of("email", createActiveUser().email(), "role", "MEMBER"))))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
-    void adminManagesMembersButCannotGrantOwnership() throws Exception {
+    void adminManagesRolesButCannotGrantOwnership() throws Exception {
         UserSummary admin = createActiveUser();
         addMember(owner, organizationId, admin, OrganizationRole.ORGANIZATION_ADMIN);
-        UserSummary member = createActiveUser();
+        UUID membershipId = addMember(admin, organizationId, createActiveUser(), OrganizationRole.MEMBER);
 
-        UUID membershipId = addMember(admin, organizationId, member, OrganizationRole.MEMBER);
         changeRole(admin, membershipId, OrganizationRole.MANAGER)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("MANAGER"));
-
         changeRole(admin, membershipId, OrganizationRole.ORGANIZATION_OWNER)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("PERMISSION_DENIED"));
-        addRequest(admin, createActiveUser().email(), OrganizationRole.ORGANIZATION_OWNER)
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -142,7 +99,10 @@ class MembershipApiIT extends ApiIntegrationTest {
         addMember(owner, organizationId, manager, OrganizationRole.MANAGER);
         UUID viewerMembershipId = addMember(owner, organizationId, viewer, OrganizationRole.VIEWER);
 
-        addRequest(manager, createActiveUser().email(), OrganizationRole.MEMBER).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/organizations/{id}/invitations", organizationId).with(as(manager))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", uniqueEmail(), "role", "MEMBER"))))
+                .andExpect(status().isForbidden());
         changeRole(manager, viewerMembershipId, OrganizationRole.MEMBER).andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/organizations/{id}/members/{m}", organizationId, viewerMembershipId).with(as(manager)))
                 .andExpect(status().isForbidden());
@@ -153,13 +113,15 @@ class MembershipApiIT extends ApiIntegrationTest {
     }
 
     @Test
-    void lastOwnerCannotBeDemotedOrRemoved() throws Exception {
+    void lastOwnerCannotBeDemotedRemovedOrLeave() throws Exception {
         UUID ownerMembershipId = membershipOf(owner).getId();
 
         changeRole(owner, ownerMembershipId, OrganizationRole.ORGANIZATION_ADMIN)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("LAST_OWNER_REQUIRED"));
         mockMvc.perform(delete("/api/v1/organizations/{id}/members/{m}", organizationId, ownerMembershipId).with(as(owner)))
+                .andExpect(jsonPath("$.code").value("LAST_OWNER_REQUIRED"));
+        mockMvc.perform(post("/api/v1/organizations/{id}/members/me/leave", organizationId).with(as(owner)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("LAST_OWNER_REQUIRED"));
     }
@@ -177,7 +139,7 @@ class MembershipApiIT extends ApiIntegrationTest {
     }
 
     @Test
-    void removedMemberLosesAccessAndHistoryIsKept() throws Exception {
+    void removedMemberLosesAccessAndCanBeInvitedAgain() throws Exception {
         UserSummary member = createActiveUser();
         UUID membershipId = addMember(owner, organizationId, member, OrganizationRole.MEMBER);
 
@@ -192,7 +154,21 @@ class MembershipApiIT extends ApiIntegrationTest {
         mockMvc.perform(delete("/api/v1/organizations/{id}/members/{m}", organizationId, membershipId).with(as(owner)))
                 .andExpect(status().isNotFound());
 
-        addRequest(owner, member.email(), OrganizationRole.VIEWER).andExpect(status().isCreated());
+        addMember(owner, organizationId, member, OrganizationRole.VIEWER);
+    }
+
+    @Test
+    void memberCanLeaveTheOrganization() throws Exception {
+        UserSummary member = createActiveUser();
+        addMember(owner, organizationId, member, OrganizationRole.ORGANIZATION_ADMIN);
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/members/me/leave", organizationId).with(as(member)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/organizations/{id}", organizationId).with(as(member)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/organizations/{id}/members/me/leave", organizationId).with(as(member)))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -210,12 +186,6 @@ class MembershipApiIT extends ApiIntegrationTest {
         return membershipRepository
                 .findByOrganizationIdAndUserIdAndStatus(organizationId, user.id(), MembershipStatus.ACTIVE)
                 .orElseThrow();
-    }
-
-    private ResultActions addRequest(UserSummary actor, String email, OrganizationRole role) throws Exception {
-        return mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationId).with(as(actor))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("email", email, "role", role.name()))));
     }
 
     private ResultActions changeRole(UserSummary actor, UUID membershipId, OrganizationRole role) throws Exception {

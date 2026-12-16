@@ -42,7 +42,6 @@ class OrganizationApiIT extends ApiIntegrationTest {
         body.put("website", "https://ndiaye.sn");
         body.put("city", "Dakar");
         body.put("countryCode", "SN");
-        body.put("logoUrl", "https://cdn.kayconect.test/logo.png");
         body.put("brandColor", "#0a66c2");
 
         mockMvc.perform(post("/api/v1/organizations").with(as(owner))
@@ -95,7 +94,6 @@ class OrganizationApiIT extends ApiIntegrationTest {
                 "phone", "77 123 45 67",
                 "countryCode", "XX",
                 "brandColor", "blue",
-                "logoUrl", "http://insecure.test/logo.png",
                 "slug", "Not A Slug",
                 "settings", Map.of("timezone", "Mars/Olympus"));
 
@@ -105,7 +103,7 @@ class OrganizationApiIT extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder(
-                        "name", "phone", "countryCode", "brandColor", "logoUrl", "slug", "settings.timezone")));
+                        "name", "phone", "countryCode", "brandColor", "slug", "settings.timezone")));
     }
 
     @Test

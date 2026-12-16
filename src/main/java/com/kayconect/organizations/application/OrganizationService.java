@@ -30,14 +30,17 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final MembershipService membershipService;
     private final AuthorizationService authorizationService;
+    private final OrganizationLogos logos;
 
     OrganizationService(
             OrganizationRepository organizationRepository,
             MembershipService membershipService,
-            AuthorizationService authorizationService) {
+            AuthorizationService authorizationService,
+            OrganizationLogos logos) {
         this.organizationRepository = organizationRepository;
         this.membershipService = membershipService;
         this.authorizationService = authorizationService;
+        this.logos = logos;
     }
 
     /**
@@ -51,12 +54,13 @@ public class OrganizationService {
         String slug = requestedSlug == null ? generateUniqueSlug(details.name()) : reserveSlug(requestedSlug);
         Organization organization = organizationRepository.saveAndFlush(new Organization(slug, details));
         membershipService.createOwnerMembership(organization.getId(), context.userId());
-        return new OrganizationMembership(organization, OrganizationRole.ORGANIZATION_OWNER);
+        return new OrganizationMembership(organization, OrganizationRole.ORGANIZATION_OWNER, null);
     }
 
     public OrganizationMembership get(UUID organizationId) {
         TenantContext context = authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_READ);
-        return new OrganizationMembership(findOrThrow(organizationId), context.role());
+        Organization organization = findOrThrow(organizationId);
+        return new OrganizationMembership(organization, context.role(), logos.urlOf(organization));
     }
 
     /**
@@ -70,8 +74,10 @@ public class OrganizationService {
                 .findAllById(memberships.map(MembershipView::organizationId).toSet())
                 .stream()
                 .collect(Collectors.toMap(Organization::getId, Function.identity()));
-        return memberships.map(membership ->
-                new OrganizationMembership(organizations.get(membership.organizationId()), membership.role()));
+        return memberships.map(membership -> {
+            Organization organization = organizations.get(membership.organizationId());
+            return new OrganizationMembership(organization, membership.role(), logos.urlOf(organization));
+        });
     }
 
     @Transactional
@@ -79,7 +85,8 @@ public class OrganizationService {
         TenantContext context = authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_UPDATE);
         Organization organization = findOrThrow(organizationId);
         organization.update(details);
-        return new OrganizationMembership(organizationRepository.saveAndFlush(organization), context.role());
+        return new OrganizationMembership(organizationRepository.saveAndFlush(organization), context.role(),
+                logos.urlOf(organization));
     }
 
     private Organization findOrThrow(UUID organizationId) {

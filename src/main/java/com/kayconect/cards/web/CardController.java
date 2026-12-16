@@ -2,6 +2,7 @@ package com.kayconect.cards.web;
 
 import com.kayconect.cards.application.CardService;
 import com.kayconect.cards.application.CardUrls;
+import com.kayconect.cards.application.OrganizationCardService;
 import com.kayconect.cards.domain.CardStatus;
 import com.kayconect.cards.domain.DigitalCard;
 import com.kayconect.common.web.PageResponse;
@@ -27,16 +28,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/cards")
-@Tag(name = "Cartes numériques", description = "Cartes de visite de l'utilisateur courant")
+@Tag(name = "Cartes numériques",
+        description = "Cartes personnelles de l'utilisateur, et cartes d'entreprise pour leurs administrateurs")
 @ApiResponse(responseCode = "401", description = "Non authentifié")
 @ApiResponse(responseCode = "403", description = "Compte non actif")
 public class CardController {
 
     private final CardService cardService;
+    private final OrganizationCardService organizationCardService;
     private final CardUrls cardUrls;
 
-    CardController(CardService cardService, CardUrls cardUrls) {
+    CardController(CardService cardService, OrganizationCardService organizationCardService, CardUrls cardUrls) {
         this.cardService = cardService;
+        this.organizationCardService = organizationCardService;
         this.cardUrls = cardUrls;
     }
 
@@ -58,6 +62,12 @@ public class CardController {
             @RequestParam(required = false) UUID profileId,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return PageResponse.from(cardService.list(status, profileId, pageable), this::respond);
+    }
+
+    @GetMapping("/assigned")
+    @Operation(summary = "Cartes d'entreprise qui me sont attribuées", description = "Consultation ; gérées par l'organisation.")
+    PageResponse<CardResponse> assigned(@ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return PageResponse.from(organizationCardService.assignedToMe(pageable), this::respond);
     }
 
     @GetMapping("/alias-availability")

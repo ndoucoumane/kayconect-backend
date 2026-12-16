@@ -1,10 +1,8 @@
 package com.kayconect.sharing.application;
 
-import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.cards.CardDirectory;
 import com.kayconect.cards.CardReference;
 import com.kayconect.common.exception.BusinessRuleException;
-import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.sharing.application.ScanStatistics.DailyScans;
 import com.kayconect.sharing.infrastructure.ScanStatisticsQueries;
 import com.kayconect.sharing.infrastructure.ScanStatisticsQueries.DailyRow;
@@ -32,19 +30,16 @@ public class ScanStatisticsService {
 
     private final ScanStatisticsQueries queries;
     private final CardDirectory cardDirectory;
-    private final AuthorizationService authorizationService;
     private final SharingProperties properties;
     private final Clock clock;
 
     ScanStatisticsService(
             ScanStatisticsQueries queries,
             CardDirectory cardDirectory,
-            AuthorizationService authorizationService,
             SharingProperties properties,
             Clock clock) {
         this.queries = queries;
         this.cardDirectory = cardDirectory;
-        this.authorizationService = authorizationService;
         this.properties = properties;
         this.clock = clock;
     }
@@ -54,9 +49,7 @@ public class ScanStatisticsService {
      * @param to dernier jour inclus (UTC), par défaut aujourd'hui
      */
     public ScanStatistics forCard(UUID cardId, LocalDate from, LocalDate to) {
-        UUID userId = authorizationService.personalContext().userId();
-        CardReference card = cardDirectory.findOwned(cardId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("CARD_NOT_FOUND", "Carte introuvable."));
+        CardReference card = cardDirectory.requireManageable(cardId);
 
         LocalDate end = to == null ? LocalDate.now(clock.withZone(ZoneOffset.UTC)) : to;
         LocalDate start = from == null ? end.minusDays(DEFAULT_PERIOD_DAYS - 1L) : from;

@@ -10,6 +10,8 @@ import java.util.UUID;
 public record CardResponse(
         UUID id,
         UUID profileId,
+        @Schema(description = "Organisation propriétaire d'une carte d'entreprise") UUID organizationId,
+        @Schema(description = "Collaborateur titulaire d'une carte d'entreprise") UUID holderUserId,
         @Schema(description = "Identifiant public opaque et permanent") String publicId,
         @Schema(description = "URL permanente à encoder dans le QR Code ou la puce NFC") String permanentUrl,
         String alias,
@@ -28,6 +30,8 @@ public record CardResponse(
         return new CardResponse(
                 card.getId(),
                 card.getProfileId(),
+                card.getOwnerOrganizationId(),
+                card.getHolderUserId(),
                 card.getPublicId(),
                 urls.permanentUrl(card.getPublicId()),
                 card.getAlias(),

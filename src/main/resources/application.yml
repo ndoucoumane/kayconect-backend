@@ -90,6 +90,9 @@ kayconect:
     base-url: ${KAYCONECT_PUBLIC_BASE_URL}
   cards:
     max-per-user: ${KAYCONECT_CARDS_MAX_PER_USER:5}
+  invitations:
+    ttl: 7d
+    resend-cooldown: 60s
   design:
     default-template-key: kayconect-classic
     # Modèles premium ouverts à tous tant que les abonnements (lot 11) ne sont pas en place.

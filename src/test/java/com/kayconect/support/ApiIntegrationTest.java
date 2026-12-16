@@ -1,6 +1,7 @@
 package com.kayconect.support;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +49,9 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     protected CapturingAccountEmailSender mailbox;
+
+    @Autowired
+    protected CapturingMailer mailer;
 
     @AfterEach
     void resetClock() {
@@ -141,14 +145,33 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
         return UUID.fromString(readJson(response).get("id").asText());
     }
 
-    /** Ajoute {@code member} à l'organisation et renvoie l'identifiant du membership. */
+    /**
+     * Fait entrer {@code member} dans l'organisation par le seul chemin possible : invitation par
+     * {@code actor}, puis acceptation par le membre. Renvoie l'identifiant du membership.
+     */
     protected UUID addMember(UserSummary actor, UUID organizationId, UserSummary member, OrganizationRole role)
             throws Exception {
-        String response = mockMvc.perform(post("/api/v1/organizations/{id}/members", organizationId).with(as(actor))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("email", member.email(), "role", role.name()))))
-                .andExpect(status().isCreated())
+        String invitationId = invite(actor, organizationId, member.email(), role).get("id").asText();
+        mockMvc.perform(post("/api/v1/invitations/{id}/accept", invitationId).with(as(member)))
+                .andExpect(status().isOk());
+        String members = mockMvc.perform(get("/api/v1/organizations/{id}/members", organizationId)
+                        .param("size", "100").with(as(actor)))
+                .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        return UUID.fromString(readJson(response).get("membershipId").asText());
+        for (JsonNode node : readJson(members).get("content")) {
+            if (node.get("userId").asText().equals(member.id().toString())) {
+                return UUID.fromString(node.get("membershipId").asText());
+            }
+        }
+        throw new IllegalStateException("Membership not found after acceptance");
+    }
+
+    protected JsonNode invite(UserSummary actor, UUID organizationId, String email, OrganizationRole role)
+            throws Exception {
+        return readJson(mockMvc.perform(post("/api/v1/organizations/{id}/invitations", organizationId).with(as(actor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", email, "role", role.name()))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
     }
 }

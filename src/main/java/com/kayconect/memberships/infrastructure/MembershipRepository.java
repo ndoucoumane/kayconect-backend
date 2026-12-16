@@ -26,10 +26,17 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
      */
     Optional<Membership> findByIdAndOrganizationIdAndStatus(UUID id, UUID organizationId, MembershipStatus status);
 
-    Page<Membership> findByOrganizationIdAndStatus(UUID organizationId, MembershipStatus status, Pageable pageable);
-
-    Page<Membership> findByOrganizationIdAndStatusAndRole(
-            UUID organizationId, MembershipStatus status, OrganizationRole role, Pageable pageable);
+    /** Membres actifs, filtrés par rôle et/ou par département ou équipe. */
+    @Query("""
+            select m from Membership m
+            where m.organizationId = :organizationId
+              and m.status = com.kayconect.memberships.MembershipStatus.ACTIVE
+              and (:role is null or m.role = :role)
+              and (:unitId is null or exists (
+                    select 1 from MembershipUnit mu where mu.id.membershipId = m.id and mu.id.unitId = :unitId))
+            """)
+    Page<Membership> searchActive(@Param("organizationId") UUID organizationId, @Param("role") OrganizationRole role,
+            @Param("unitId") UUID unitId, Pageable pageable);
 
     Page<Membership> findByUserIdAndStatus(UUID userId, MembershipStatus status, Pageable pageable);
 

@@ -74,6 +74,20 @@ public class ProfileService {
         return assembler.full(profile);
     }
 
+    /**
+     * Crée un profil d'entreprise (propriété de l'organisation), sans quota individuel.
+     */
+    @Transactional
+    public ProfileView createForOrganization(UUID organizationId, ProfileCommand command, String requestedSlug) {
+        authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_CARDS_MANAGE);
+        String slug = requestedSlug == null
+                ? generateSlug(command.details().firstName() + " " + command.details().lastName())
+                : reserveSlug(requestedSlug);
+        ProfessionalProfile profile = profileRepository.saveAndFlush(ProfessionalProfile.ofOrganization(
+                organizationId, slug, command.details(), command.contactVisibility()));
+        return assembler.full(profile);
+    }
+
     public Page<ProfileSummaryView> listMine(ProfileStatus status, Pageable pageable) {
         TenantContext context = authorizationService.personalContext();
         Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), CREATION_ORDER);
@@ -84,13 +98,14 @@ public class ProfileService {
     }
 
     public ProfileView get(UUID profileId) {
-        return assembler.full(profileAccess.requireOwned(profileId));
+        return assembler.full(profileAccess.requireManageable(profileId));
     }
 
     @Transactional
     public ProfileView update(UUID profileId, ProfileCommand command) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
-        if (command.organizationId() != null && !command.organizationId().equals(profile.getOrganizationId())) {
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
+        if (!profile.isOrganizationOwned() && command.organizationId() != null
+                && !command.organizationId().equals(profile.getOrganizationId())) {
             requireMembershipIfAny(command.organizationId());
         }
         profile.update(command.details(), command.organizationId(), command.contactVisibility());
@@ -99,7 +114,7 @@ public class ProfileService {
 
     @Transactional
     public ProfileView changeSlug(UUID profileId, String slug) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         if (!slug.equals(profile.getSlug())) {
             profile.changeSlug(reserveSlug(slug));
             profileRepository.saveAndFlush(profile);
@@ -109,14 +124,14 @@ public class ProfileService {
 
     @Transactional
     public ProfileView activate(UUID profileId) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         profile.activate();
         return assembler.full(profileRepository.saveAndFlush(profile));
     }
 
     @Transactional
     public ProfileView deactivate(UUID profileId) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         profile.deactivate();
         return assembler.full(profileRepository.saveAndFlush(profile));
     }

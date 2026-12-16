@@ -6,6 +6,7 @@ import com.kayconect.authentication.domain.UserSession;
 import com.kayconect.authentication.infrastructure.UserSessionRepository;
 import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.common.exception.UnauthorizedException;
+import com.kayconect.common.security.SecureTokens;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
