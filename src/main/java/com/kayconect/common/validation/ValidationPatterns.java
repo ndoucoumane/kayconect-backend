@@ -23,6 +23,12 @@ public final class ValidationPatterns {
     /** URL HTTP ou HTTPS. */
     public static final String HTTP_URL = "^https?://\\S+$";
 
+    /**
+     * Valeur de configuration effectivement résolue : rejette un {@code ${VARIABLE}} resté littéral
+     * parce que la variable d'environnement est absente.
+     */
+    public static final String RESOLVED_VALUE = "^(?!\\$\\{).+$";
+
     private ValidationPatterns() {
     }
 }

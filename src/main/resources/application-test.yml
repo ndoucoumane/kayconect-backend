@@ -21,6 +21,9 @@ logging:
     com.kayconect: DEBUG
 
 kayconect:
+  storage:
+    # Endpoint et identifiants fournis par le conteneur MinIO (TestcontainersConfiguration).
+    create-bucket-if-missing: true
   frontend:
     base-url: https://app.kayconect.test
   auth:

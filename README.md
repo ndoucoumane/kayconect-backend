@@ -12,6 +12,7 @@ Backend REST API de KayConect, une plateforme SaaS d'identité professionnelle n
 | Architecture | Monolithe modulaire vérifié par Spring Modulith ([ADR 0001](docs/adr/0001-modular-monolith.md)) |
 | Données | PostgreSQL 16, Spring Data JPA / Hibernate, Flyway |
 | Sécurité | Spring Security (stateless), JWT Bearer, refresh tokens avec rotation ([ADR 0003](docs/adr/0003-authentication.md)) |
+| Stockage | Compatible S3 (AWS SDK v2), MinIO en développement ([ADR 0004](docs/adr/0004-professional-profiles-and-media.md)) |
 | Documentation | springdoc-openapi, Swagger UI |
 | Tests | JUnit 5, Mockito, Spring Boot Test, MockMvc, Testcontainers |
 
@@ -24,7 +25,7 @@ Backend REST API de KayConect, une plateforme SaaS d'identité professionnelle n
 
 ```bash
 cp .env.example .env            # adapter les valeurs si besoin
-docker compose up -d            # PostgreSQL (localhost:5440) + Mailpit (SMTP 1026, UI http://localhost:8026)
+docker compose up -d            # PostgreSQL (5440), Mailpit (SMTP 1026, UI 8026), MinIO (API 9010, console 9011)
 ./mvnw spring-boot:run          # profil dev par défaut
 ```
 
@@ -34,6 +35,7 @@ docker compose up -d            # PostgreSQL (localhost:5440) + Mailpit (SMTP 10
 | http://localhost:8080/swagger-ui.html | Swagger UI |
 | http://localhost:8080/v3/api-docs | Spécification OpenAPI |
 | http://localhost:8026 | Mailpit : emails envoyés en développement |
+| http://localhost:9011 | Console MinIO (identifiants dans `.env`) |
 
 ## Profils
 
@@ -44,8 +46,9 @@ docker compose up -d            # PostgreSQL (localhost:5440) + Mailpit (SMTP 10
 | `prod` | Production | Aucun secret par défaut, logs JSON (ECS), Swagger désactivé par défaut |
 
 En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAYCONECT_DB_PASSWORD`,
-`KAYCONECT_JWT_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`), `KAYCONECT_MAIL_HOST`
-et `KAYCONECT_FRONTEND_BASE_URL`. L'application refuse de démarrer sinon.
+`KAYCONECT_JWT_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`), `KAYCONECT_MAIL_HOST`,
+`KAYCONECT_FRONTEND_BASE_URL`, `KAYCONECT_STORAGE_ENDPOINT`, `KAYCONECT_STORAGE_ACCESS_KEY` et
+`KAYCONECT_STORAGE_SECRET_KEY` (le bucket doit exister en production). L'application refuse de démarrer sinon.
 
 Variables d'environnement (toutes préfixées `KAYCONECT_`) : voir [.env.example](.env.example).
 En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml` ; en `prod`, `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME` et `KAYCONECT_DB_PASSWORD` sont obligatoires.
@@ -64,6 +67,8 @@ src/main/java/com/kayconect/
 ├── KayconectApplication.java
 ├── common/               # noyau partagé : erreurs RFC 9457, audit, pagination, validations
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
+├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
+├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
 ├── authorization/        # contexte tenant, rôles d'organisation, permissions
@@ -79,7 +84,8 @@ Chaque nouveau module métier est un sous-package direct de `com.kayconect`.
 
 Graphe de dépendances (vérifié par `ModularityTests`) :
 `identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
-`organizations → memberships, authorization, common` · `authentication → identity, common`.
+`organizations → memberships, authorization, common` · `authentication → identity, common` ·
+`storage → common` · `profiles → authorization, storage, common`.
 
 ## API (v1)
 
@@ -104,6 +110,21 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 | PUT | `/api/v1/users/me/password` | Changement de mot de passe (autres sessions déconnectées) |
 | GET | `/api/v1/users/me/sessions` | Appareils connectés |
 | DELETE | `/api/v1/users/me/sessions/{id}` | Déconnecter un appareil |
+
+### Profils professionnels (`Authorization: Bearer <accessToken>`)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| POST / GET | `/api/v1/profiles` | Créer (quota par utilisateur) / lister mes profils |
+| GET / PUT | `/api/v1/profiles/{id}` | Consulter / modifier (informations et visibilité) |
+| PUT | `/api/v1/profiles/{id}/slug` | Changer le slug public |
+| GET | `/api/v1/profiles/slug-availability?slug=` | Disponibilité d'un slug |
+| POST | `/api/v1/profiles/{id}/activate` · `/deactivate` | Activer / désactiver |
+| PUT | `/api/v1/profiles/{id}/social-links` | Remplacer les réseaux sociaux |
+| POST / PUT / DELETE | `/api/v1/profiles/{id}/links[/{linkId}]` | Liens professionnels et portfolio |
+| PUT / DELETE | `/api/v1/profiles/{id}/photo` | Photo (multipart `file` : JPEG, PNG, WebP ≤ 5 Mo) |
+| POST / PUT / DELETE | `/api/v1/profiles/{id}/documents[/{documentId}]` | Documents (multipart `file` : PDF ≤ 10 Mo) |
+| GET | `/api/v1/organizations/{orgId}/profiles[/{id}]` | Profils associés à l'organisation (OWNER/ADMIN) |
 
 ### Organisations et membres (`Authorization: Bearer <accessToken>`)
 

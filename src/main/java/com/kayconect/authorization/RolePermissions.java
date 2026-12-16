@@ -18,7 +18,8 @@ public final class RolePermissions {
                 Permission.ORGANIZATION_READ,
                 Permission.ORGANIZATION_UPDATE,
                 Permission.MEMBER_READ,
-                Permission.MEMBER_MANAGE));
+                Permission.MEMBER_MANAGE,
+                Permission.ORGANIZATION_PROFILES_READ));
         MATRIX.put(OrganizationRole.MANAGER, EnumSet.of(Permission.ORGANIZATION_READ, Permission.MEMBER_READ));
         MATRIX.put(OrganizationRole.MEMBER, EnumSet.of(Permission.ORGANIZATION_READ, Permission.MEMBER_READ));
         MATRIX.put(OrganizationRole.VIEWER, EnumSet.of(Permission.ORGANIZATION_READ));

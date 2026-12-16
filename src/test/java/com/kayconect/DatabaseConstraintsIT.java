@@ -60,6 +60,53 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void profileSlugIsUniqueAndSocialPlatformIsUniquePerProfile() {
+        UUID ownerId = UUID.randomUUID();
+        insertUser(ownerId, "db-" + ownerId + "@kayconect.test");
+        String slug = "db-" + UUID.randomUUID();
+        UUID profileId = insertProfile(ownerId, slug);
+
+        assertThatThrownBy(() -> insertProfile(ownerId, slug)).isInstanceOf(DataIntegrityViolationException.class);
+        insertSocialLink(profileId, "OTHER");
+        insertSocialLink(profileId, "OTHER");
+        insertSocialLink(profileId, "LINKEDIN");
+        assertThatThrownBy(() -> insertSocialLink(profileId, "LINKEDIN"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void storedLinkUrlsMustBeHttp() {
+        UUID ownerId = UUID.randomUUID();
+        insertUser(ownerId, "db-" + ownerId + "@kayconect.test");
+        UUID profileId = insertProfile(ownerId, "db-" + UUID.randomUUID());
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into profile_links (id, profile_id, type, label, url, position, visibility,
+                                           created_at, updated_at, version)
+                values (?, ?, 'LINK', 'x', 'javascript:alert(1)', 0, 'PUBLIC', now(), now(), 0)
+                """, UUID.randomUUID(), profileId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private UUID insertProfile(UUID ownerId, String slug) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                insert into professional_profiles (id, owner_user_id, slug, status, first_name, last_name,
+                                                   contact_visibility, created_at, updated_at, version)
+                values (?, ?, ?, 'ACTIVE', 'A', 'B', '{}'::jsonb, now(), now(), 0)
+                """, id, ownerId, slug);
+        return id;
+    }
+
+    private void insertSocialLink(UUID profileId, String platform) {
+        jdbcTemplate.update("""
+                insert into profile_social_links (id, profile_id, platform, url, position, visibility,
+                                                  created_at, updated_at, version)
+                values (?, ?, ?, 'https://example.com', 0, 'PUBLIC', now(), now(), 0)
+                """, UUID.randomUUID(), profileId, platform);
+    }
+
     private void insertUser(UUID id, String email) {
         jdbcTemplate.update("""
                 insert into users (id, email, first_name, last_name, status, platform_role, locale,

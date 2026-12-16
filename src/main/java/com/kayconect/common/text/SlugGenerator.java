@@ -1,4 +1,4 @@
-package com.kayconect.organizations.domain;
+package com.kayconect.common.text;
 
 import java.security.SecureRandom;
 import java.text.Normalizer;
@@ -17,7 +17,10 @@ public final class SlugGenerator {
     private SlugGenerator() {
     }
 
-    public static String slugify(String value) {
+    /**
+     * @param fallbackPrefix préfixe utilisé quand le résultat est trop court (ex. {@code org}, {@code profil})
+     */
+    public static String slugify(String value, String fallbackPrefix) {
         String slug = Normalizer.normalize(value, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT)
@@ -26,7 +29,7 @@ public final class SlugGenerator {
         if (slug.length() > MAX_BASE_LENGTH) {
             slug = slug.substring(0, MAX_BASE_LENGTH).replaceAll("-+$", "");
         }
-        return slug.length() < MIN_LENGTH ? "org" + (slug.isEmpty() ? "" : "-" + slug) : slug;
+        return slug.length() < MIN_LENGTH ? fallbackPrefix + (slug.isEmpty() ? "" : "-" + slug) : slug;
     }
 
     /** Variante désambiguïsée : {@code base-xxxxxx}. */
