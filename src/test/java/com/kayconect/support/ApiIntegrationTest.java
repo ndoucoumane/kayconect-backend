@@ -100,7 +100,7 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
      */
     protected void subscribe(UserSummary actor, UUID organizationId, String planCode, Integer seats) throws Exception {
         PaymentView payment = runAs(actor,
-                () -> subscriptionService.checkout(organizationId, planCode, BillingPeriod.MONTHLY, seats));
+                () -> subscriptionService.checkout(organizationId, planCode, BillingPeriod.MONTHLY, seats, null));
         UserSummary admin = userService.changePlatformRole(createActiveUser().id(), PlatformRole.SUPER_ADMIN);
         runAs(admin, () -> paymentAdminService.confirm(payment.payment().getId(), null));
     }

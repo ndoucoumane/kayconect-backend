@@ -16,13 +16,15 @@ public record PlanSettingsRequest(
         @Schema(description = "Offre d'organisation non facturée par siège uniquement") @Min(1) @Max(10000) Integer maxSeats,
         boolean premiumTemplates,
         @Schema(description = "Absent : sans limite propre à l'offre") @Min(1) @Max(3660) Integer analyticsHistoryDays,
-        @Schema(description = "Offres payantes uniquement") @Positive Long monthlyPrice,
+        @Schema(description = "Jours d'essai gratuit (offres à tarif public) ; absent : pas d'essai") @Min(1) @Max(90)
+        Integer trialDays,
+        @Schema(description = "Offres à tarif public uniquement") @Positive Long monthlyPrice,
         @Positive Long yearlyPrice,
         boolean available,
         @Min(0) int displayOrder) {
 
     Plan.Settings toSettings() {
         return new Plan.Settings(name, description, maxProfiles, maxCards, maxSeats, premiumTemplates,
-                analyticsHistoryDays, monthlyPrice, yearlyPrice, available, displayOrder);
+                analyticsHistoryDays, trialDays, monthlyPrice, yearlyPrice, available, displayOrder);
     }
 }

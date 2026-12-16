@@ -49,6 +49,13 @@ class BillingMails {
     }
 
     BillingMail renewalReminder(Subscription subscription, Plan plan) {
+        if (subscription.isTrial()) {
+            return new BillingMail(subscription.getBillingUserId(), "KayConect — Votre essai se termine bientôt",
+                    "Bonjour,\n\nL'essai gratuit de l'offre « " + plan.getName() + " »" + holder(subscription.subject())
+                            + " se termine le " + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\n"
+                            + "Pour conserver ses avantages, souscrivez-la :\n\n" + billingUrl(subscription.subject())
+                            + SIGNATURE);
+        }
         return new BillingMail(subscription.getBillingUserId(), "KayConect — Votre offre arrive à échéance",
                 "Bonjour,\n\nL'offre « " + plan.getName() + " »" + holder(subscription.subject())
                         + " arrive à échéance le " + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\n"
@@ -56,8 +63,11 @@ class BillingMails {
     }
 
     BillingMail ended(Subscription subscription, Plan plan) {
-        return new BillingMail(subscription.getBillingUserId(), "KayConect — Fin de votre offre " + plan.getName(),
-                "Bonjour,\n\nL'offre « " + plan.getName() + " »" + holder(subscription.subject())
+        String what = subscription.isTrial() ? "L'essai gratuit de l'offre « " : "L'offre « ";
+        return new BillingMail(subscription.getBillingUserId(),
+                (subscription.isTrial() ? "KayConect — Fin de votre essai " : "KayConect — Fin de votre offre ")
+                        + plan.getName(),
+                "Bonjour,\n\n" + what + plan.getName() + " »" + holder(subscription.subject())
                         + " a pris fin : les limites de l'offre gratuite s'appliquent désormais. Vos profils, cartes "
                         + "et contacts sont conservés, mais vous ne pouvez plus en créer au-delà de ces limites.\n\n"
                         + "Pour souscrire de nouveau, ouvrez :\n\n" + billingUrl(subscription.subject()) + SIGNATURE);

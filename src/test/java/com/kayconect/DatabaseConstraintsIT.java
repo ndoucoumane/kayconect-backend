@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -189,6 +190,29 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 values (?, 'FREE_BIS', 'PERSONAL', true, false, 'Bis', 1, 1, false, 'XOF', true, 99, now(), now(), 0)
                 """, UUID.randomUUID()))
                 .as("une seule offre gratuite par périmètre").isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void issuedInvoicesCannotBeModifiedOrDeleted() {
+        UUID userId = UUID.randomUUID();
+        insertUser(userId, "db-" + userId + "@kayconect.test");
+        UUID invoiceId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                insert into invoices (id, number, issued_at, source_type, source_id, user_id, seller_name, customer_name,
+                    currency, tax_label, tax_rate_bp, net_amount, tax_amount, total_amount, created_at, updated_at, version)
+                values (?, ?, now(), 'TEST', ?, ?, 'KayConect', 'Awa Diop', 'XOF', 'TVA', 0, 3000, 0, 3000, now(), now(), 0)
+                """, invoiceId, "DB-" + invoiceId.toString().substring(0, 8), UUID.randomUUID(), userId);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("update invoices set total_amount = 1 where id = ?", invoiceId))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("delete from invoices where id = ?", invoiceId))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into invoices (id, number, issued_at, source_type, source_id, user_id, seller_name, customer_name,
+                    currency, tax_label, tax_rate_bp, net_amount, tax_amount, total_amount, created_at, updated_at, version)
+                values (?, ?, now(), 'TEST', ?, ?, 'KayConect', 'Awa Diop', 'XOF', 'TVA', 1800, 3000, 0, 3500, now(), now(), 0)
+                """, UUID.randomUUID(), "DB-" + UUID.randomUUID().toString().substring(0, 8), UUID.randomUUID(), userId))
+                .as("total = HT + taxe").isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private void insertPayment(UUID userId, UUID planId, long price, long credit, long amount, String status) {

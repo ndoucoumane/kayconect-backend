@@ -47,6 +47,12 @@ public class TestcontainersConfiguration {
         return new MutableClock();
     }
 
+    /** Prestataire en ligne simulé, en plus du prestataire manuel (notifications signées). */
+    @Bean
+    TestPaymentProvider testPaymentProvider() {
+        return new TestPaymentProvider();
+    }
+
     @Bean
     @Primary
     CapturingMailer capturingMailer() {

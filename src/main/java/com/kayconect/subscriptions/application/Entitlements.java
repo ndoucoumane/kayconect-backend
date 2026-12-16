@@ -1,5 +1,6 @@
 package com.kayconect.subscriptions.application;
 
+import com.kayconect.subscriptions.domain.NegotiatedLimits;
 import com.kayconect.subscriptions.domain.Plan;
 import com.kayconect.subscriptions.domain.Subscription;
 import com.kayconect.subscriptions.domain.SubscriptionStatus;
@@ -7,7 +8,8 @@ import java.util.OptionalInt;
 
 /**
  * Droits effectifs d'un titulaire : ceux de son offre payante tant qu'elle court (délai de grâce
- * compris), sinon ceux de l'offre gratuite de son périmètre.
+ * compris), sinon ceux de l'offre gratuite de son périmètre. Un contrat sur devis remplace les
+ * limites de l'offre par ses limites négociées.
  *
  * @param subscription abonnement en cours, ou {@code null} (offre gratuite)
  * @param status       statut de cet abonnement, ou {@code null}
@@ -15,16 +17,27 @@ import java.util.OptionalInt;
 public record Entitlements(Plan plan, int seats, Subscription subscription, SubscriptionStatus status) {
 
     public int maxProfiles() {
-        return plan.profileLimit(seats);
+        NegotiatedLimits limits = negotiatedLimits();
+        return limits != null && limits.maxProfiles() != null ? limits.maxProfiles() : plan.profileLimit(seats);
     }
 
     public int maxCards() {
-        return plan.cardLimit(seats);
+        NegotiatedLimits limits = negotiatedLimits();
+        return limits != null && limits.maxCards() != null ? limits.maxCards() : plan.cardLimit(seats);
     }
 
     /** {@code null} pour un utilisateur. */
     public Integer maxSeats() {
-        return plan.seatLimit(seats);
+        NegotiatedLimits limits = negotiatedLimits();
+        return limits != null && limits.maxSeats() != null ? limits.maxSeats() : plan.seatLimit(seats);
+    }
+
+    public boolean trial() {
+        return subscription != null && subscription.isTrial();
+    }
+
+    private NegotiatedLimits negotiatedLimits() {
+        return subscription == null ? null : subscription.getNegotiatedLimits();
     }
 
     public boolean premiumTemplates() {

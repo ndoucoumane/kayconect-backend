@@ -2,6 +2,7 @@ package com.kayconect.subscriptions.web;
 
 import com.kayconect.subscriptions.application.PaymentView;
 import com.kayconect.subscriptions.domain.BillingPeriod;
+import com.kayconect.subscriptions.domain.NegotiatedLimits;
 import com.kayconect.subscriptions.domain.Payment;
 import com.kayconect.subscriptions.domain.PaymentKind;
 import com.kayconect.subscriptions.domain.PaymentStatus;
@@ -17,6 +18,7 @@ public record PaymentResponse(
         String planName,
         BillingPeriod billingPeriod,
         int seats,
+        @Schema(description = "Contrat sur devis : limites négociées") NegotiatedLimitsResponse negotiatedLimits,
         PaymentKind kind,
         @Schema(description = "Prix de la période") long price,
         @Schema(description = "Déduction pour le temps restant sur l'abonnement remplacé") long credit,
@@ -31,8 +33,17 @@ public record PaymentResponse(
         String providerReference,
         Instant periodStart,
         Instant periodEnd,
+        @Schema(description = "Facture émise au paiement (GET /api/v1/invoices/{id})") UUID invoiceId,
         Instant createdAt,
         @Schema(description = "Administration uniquement : utilisateur ayant commandé") UUID requestedBy) {
+
+    @Schema(name = "NegotiatedLimits")
+    public record NegotiatedLimitsResponse(Integer maxProfiles, Integer maxCards, Integer maxSeats) {
+
+        static NegotiatedLimitsResponse from(NegotiatedLimits limits) {
+            return limits == null ? null : new NegotiatedLimitsResponse(limits.maxProfiles(), limits.maxCards(), limits.maxSeats());
+        }
+    }
 
     static PaymentResponse from(PaymentView view) {
         return of(view, null);
@@ -46,10 +57,10 @@ public record PaymentResponse(
         Payment payment = view.payment();
         return new PaymentResponse(payment.getId(), payment.getReference(), payment.getOrganizationId(),
                 view.plan().getCode(), view.plan().getName(), payment.getBillingPeriod(), payment.getSeats(),
-                payment.getKind(), payment.getPrice(), payment.getCredit(), payment.getAmount(), payment.getCurrency(),
+                NegotiatedLimitsResponse.from(payment.getNegotiatedLimits()), payment.getKind(), payment.getPrice(), payment.getCredit(), payment.getAmount(), payment.getCurrency(),
                 view.status(), payment.getProvider(),
                 view.status() == PaymentStatus.PENDING ? payment.getInstructions() : null,
                 payment.getExpiresAt(), payment.getPaidAt(), payment.getProviderReference(), payment.getPeriodStart(),
-                payment.getPeriodEnd(), payment.getCreatedAt(), requestedBy);
+                payment.getPeriodEnd(), payment.getInvoiceId(), payment.getCreatedAt(), requestedBy);
     }
 }

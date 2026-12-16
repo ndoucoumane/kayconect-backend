@@ -46,6 +46,9 @@ public class SecurityConfig {
     /** Actions des visiteurs (clics, partages) pour les statistiques ; limitées par visiteur. */
     static final String PUBLIC_CARD_EVENTS = "/api/v1/public/cards/*/events";
 
+    /** Notifications des prestataires de paiement ; authentifiées par leur signature. */
+    static final String PUBLIC_PAYMENT_NOTIFICATIONS = "/api/v1/public/payments/*/notifications";
+
     /** URLs permanentes des cartes (QR Code, NFC, partage) : enregistrement puis redirection. */
     static final String[] PUBLIC_CARD_URLS = {"/p/*", "/c/*"};
 
@@ -74,7 +77,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_READ_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_CARD_URLS).permitAll()
-                        .requestMatchers(HttpMethod.POST, PUBLIC_CONTACT_REQUESTS, PUBLIC_CARD_EVENTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_CONTACT_REQUESTS, PUBLIC_CARD_EVENTS,
+                                PUBLIC_PAYMENT_NOTIFICATIONS).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }

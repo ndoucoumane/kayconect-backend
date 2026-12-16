@@ -9,6 +9,7 @@ import com.kayconect.memberships.MembershipService;
 import com.kayconect.profiles.ProfileDirectory;
 import com.kayconect.subscriptions.domain.BillingPeriod;
 import com.kayconect.subscriptions.domain.BillingSubject;
+import com.kayconect.subscriptions.domain.NegotiatedLimits;
 import com.kayconect.subscriptions.domain.Payment;
 import com.kayconect.subscriptions.domain.PaymentKind;
 import com.kayconect.subscriptions.domain.PaymentStatus;
@@ -21,8 +22,10 @@ import com.kayconect.subscriptions.infrastructure.PlanRepository;
 import com.kayconect.subscriptions.infrastructure.SubscriptionRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -55,7 +58,7 @@ public class SubscriptionService {
     private final PlanRepository planRepository;
     private final EntitlementService entitlementService;
     private final SubscriptionActivator activator;
-    private final PaymentProvider paymentProvider;
+    private final PaymentProviders paymentProviders;
     private final AuthorizationService authorizationService;
     private final ProfileDirectory profileDirectory;
     private final CardDirectory cardDirectory;
@@ -67,7 +70,7 @@ public class SubscriptionService {
 
     SubscriptionService(SubscriptionRepository subscriptionRepository, PaymentRepository paymentRepository,
             PlanRepository planRepository, EntitlementService entitlementService, SubscriptionActivator activator,
-            PaymentProvider paymentProvider, AuthorizationService authorizationService,
+            PaymentProviders paymentProviders, AuthorizationService authorizationService,
             ProfileDirectory profileDirectory, CardDirectory cardDirectory, MembershipService membershipService,
             BillingMails mails, ApplicationEventPublisher eventPublisher, BillingProperties properties, Clock clock) {
         this.subscriptionRepository = subscriptionRepository;
@@ -75,7 +78,7 @@ public class SubscriptionService {
         this.planRepository = planRepository;
         this.entitlementService = entitlementService;
         this.activator = activator;
-        this.paymentProvider = paymentProvider;
+        this.paymentProviders = paymentProviders;
         this.authorizationService = authorizationService;
         this.profileDirectory = profileDirectory;
         this.cardDirectory = cardDirectory;
@@ -104,27 +107,70 @@ public class SubscriptionService {
     }
 
     /**
-     * @param seats nombre de sièges, obligatoire pour une offre facturée par siège
+     * @param seats           nombre de sièges, obligatoire pour une offre facturée par siège
+     * @param paymentProvider moyen de règlement choisi, ou {@code null} : prestataire par défaut
      */
     @Transactional
-    public PaymentView checkout(UUID organizationId, String planCode, BillingPeriod period, Integer seats) {
+    public PaymentView checkout(UUID organizationId, String planCode, BillingPeriod period, Integer seats,
+            String paymentProvider) {
+        Actor actor = requireActor(organizationId);
+        BillingSubject subject = actor.subject();
+        PaymentProvider provider = paymentProvider == null
+                ? paymentProviders.defaultProvider()
+                : paymentProviders.require(paymentProvider.toUpperCase(Locale.ROOT));
+        subscriptionRepository.lockSubject(subject.id());
+        Plan plan = requirePublicPlan(subject, planCode);
+        int seatCount = resolveSeats(plan, subject, seats);
+        return placeOrder(subject, actor.userId(), plan, period, seatCount, null, plan.price(period, seatCount),
+                provider);
+    }
+
+    /**
+     * Essai gratuit d'une offre à tarif public : une seule fois, et seulement pour un titulaire qui n'a
+     * jamais été abonné. Sans paiement avant son échéance, l'offre gratuite revient, sans délai de grâce.
+     */
+    @Transactional
+    public SubscriptionOverview startTrial(UUID organizationId, String planCode, Integer seats) {
         Actor actor = requireActor(organizationId);
         BillingSubject subject = actor.subject();
         subscriptionRepository.lockSubject(subject.id());
-        Plan plan = planRepository.findByCode(planCode)
-                .filter(candidate -> candidate.getScope() == subject.scope())
-                .orElseThrow(SubscriptionService::planNotFound);
-        if (plan.isFree() || !plan.isAvailable()) {
-            throw new BusinessRuleException("PLAN_NOT_PURCHASABLE", "Cette offre ne peut pas être commandée.");
+        Plan plan = requirePublicPlan(subject, planCode);
+        if (plan.getTrialDays() == null) {
+            throw new BusinessRuleException("TRIAL_NOT_AVAILABLE", "Cette offre ne propose pas d'essai.");
+        }
+        if (findSubscription(subject).isPresent()) {
+            throw new BusinessRuleException("TRIAL_ALREADY_USED",
+                    "L'essai gratuit n'est proposé qu'une fois, avant tout abonnement.");
         }
         int seatCount = resolveSeats(plan, subject, seats);
+        Instant now = now();
+        Subscription subscription = new Subscription(subject);
+        subscription.startTrial(plan.getId(), seatCount, now, now.plus(Duration.ofDays(plan.getTrialDays())),
+                actor.userId());
+        subscriptionRepository.saveAndFlush(subscription);
+        return overview(subject);
+    }
 
+    /**
+     * Enregistre une commande (sous le verrou du titulaire) : sa nature et le crédit du temps restant
+     * sont déterminés par l'abonnement en cours ; elle remplace la commande en attente. Une commande
+     * sans montant à régler prend effet aussitôt.
+     *
+     * @param negotiatedLimits limites d'un contrat sur devis, ou {@code null}
+     */
+    PaymentView placeOrder(BillingSubject subject, UUID requesterId, Plan plan, BillingPeriod period, int seats,
+            NegotiatedLimits negotiatedLimits, long price, PaymentProvider provider) {
         Instant now = now();
         Entitlements current = entitlementService.of(subject);
         Subscription subscription = current.subscription();
-        PaymentKind kind = subscription == null
-                ? PaymentKind.NEW
-                : subscription.sameTerms(plan.getId(), period, seatCount) ? PaymentKind.RENEWAL : PaymentKind.CHANGE;
+        PaymentKind kind;
+        if (subscription == null || subscription.isTrial()) {
+            kind = PaymentKind.NEW;
+        } else if (subscription.sameTerms(plan.getId(), period, seats, negotiatedLimits)) {
+            kind = PaymentKind.RENEWAL;
+        } else {
+            kind = PaymentKind.CHANGE;
+        }
         long credit = kind == PaymentKind.CHANGE && current.status() == SubscriptionStatus.ACTIVE
                 ? subscription.remainingCredit(now)
                 : 0;
@@ -133,19 +179,32 @@ public class SubscriptionService {
             previous.supersede(now);
             paymentRepository.saveAndFlush(previous);
         });
-        Payment payment = new Payment(uniqueReference(), subject, plan, period, seatCount, kind,
-                plan.price(period, seatCount), credit, actor.userId(), now.plus(properties.paymentTtl()));
+        Payment payment = new Payment(uniqueReference(), subject, plan, period, seats, negotiatedLimits, kind, price,
+                credit, requesterId, now.plus(properties.paymentTtl()));
         if (payment.getAmount() == 0) {
             payment.initiatedWith("CREDIT", null);
             activator.activate(payment, now, null, null);
             return view(payment, now);
         }
-        PaymentProvider.PaymentInstructions instructions = paymentProvider.initiate(new PaymentProvider.PaymentRequest(
+        PaymentProvider.PaymentInstructions instructions = provider.initiate(new PaymentProvider.PaymentRequest(
                 payment.getReference(), payment.getAmount(), payment.getCurrency(), "KayConect — " + plan.getName()));
-        payment.initiatedWith(paymentProvider.name(), instructions.text());
+        payment.initiatedWith(provider.name(), instructions.text());
         paymentRepository.saveAndFlush(payment);
         eventPublisher.publishEvent(mails.paymentInstructions(payment, plan));
         return view(payment, now);
+    }
+
+    private Plan requirePublicPlan(BillingSubject subject, String planCode) {
+        Plan plan = planRepository.findByCode(planCode)
+                .filter(candidate -> candidate.getScope() == subject.scope())
+                .orElseThrow(SubscriptionService::planNotFound);
+        if (plan.isQuoteOnly()) {
+            throw new BusinessRuleException("PLAN_ON_QUOTE", "Cette offre est proposée sur devis : contactez KayConect.");
+        }
+        if (plan.isFree() || !plan.isAvailable()) {
+            throw new BusinessRuleException("PLAN_NOT_PURCHASABLE", "Cette offre ne peut pas être commandée.");
+        }
+        return plan;
     }
 
     /** Annule la commande en attente. */
@@ -202,7 +261,7 @@ public class SubscriptionService {
     }
 
     /** Sièges commandés ; ceux d'une organisation couvrent au moins les sièges déjà occupés. */
-    private int resolveSeats(Plan plan, BillingSubject subject, Integer seats) {
+    int resolveSeats(Plan plan, BillingSubject subject, Integer seats) {
         if (plan.isPerSeat() && seats == null) {
             throw new BusinessRuleException("SEATS_REQUIRED", "Indiquez le nombre de sièges.");
         }
@@ -210,7 +269,12 @@ public class SubscriptionService {
             throw new BusinessRuleException("SEATS_NOT_APPLICABLE", "Cette offre n'est pas facturée par siège.");
         }
         int seatCount = plan.isPerSeat() ? seats : 1;
-        Integer seatLimit = plan.seatLimit(seatCount);
+        requireSeatsCoverUsage(subject, plan.seatLimit(seatCount));
+        return seatCount;
+    }
+
+    /** @param seatLimit sièges de l'offre commandée ; {@code null} pour un utilisateur */
+    void requireSeatsCoverUsage(BillingSubject subject, Integer seatLimit) {
         if (seatLimit != null) {
             long used = membershipService.countUsedSeats(subject.organizationId());
             if (seatLimit < used) {
@@ -218,7 +282,6 @@ public class SubscriptionService {
                         "L'organisation occupe déjà " + used + " sièges (membres et invitations en attente).");
             }
         }
-        return seatCount;
     }
 
     private Actor requireActor(UUID organizationId) {
@@ -231,16 +294,24 @@ public class SubscriptionService {
     }
 
     private Subscription requireSubscription(BillingSubject subject) {
-        return (subject.scope() == PlanScope.PERSONAL
-                ? subscriptionRepository.findByUserId(subject.id())
-                : subscriptionRepository.findByOrganizationId(subject.id()))
+        return findSubscription(subject)
                 .orElseThrow(() -> new BusinessRuleException("SUBSCRIPTION_NOT_ACTIVE", "Aucun abonnement en cours."));
+    }
+
+    private Optional<Subscription> findSubscription(BillingSubject subject) {
+        return subject.scope() == PlanScope.PERSONAL
+                ? subscriptionRepository.findByUserId(subject.id())
+                : subscriptionRepository.findByOrganizationId(subject.id());
     }
 
     private Optional<Payment> pendingPayment(BillingSubject subject) {
         return subject.userId() != null
                 ? paymentRepository.findByUserIdAndStatus(subject.userId(), PaymentStatus.PENDING)
                 : paymentRepository.findByOrganizationIdAndStatus(subject.organizationId(), PaymentStatus.PENDING);
+    }
+
+    PaymentProvider defaultProvider() {
+        return paymentProviders.defaultProvider();
     }
 
     PaymentView view(Payment payment, Instant now) {
@@ -260,7 +331,7 @@ public class SubscriptionService {
         throw new IllegalStateException("Could not generate a unique payment reference");
     }
 
-    private Instant now() {
+    Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 

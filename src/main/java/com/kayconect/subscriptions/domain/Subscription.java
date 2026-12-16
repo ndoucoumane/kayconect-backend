@@ -3,6 +3,7 @@ package com.kayconect.subscriptions.domain;
 import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -36,6 +37,14 @@ public class Subscription extends AuditableEntity {
 
     @Column(name = "seats", nullable = false)
     private int seats;
+
+    /** Limites d'un contrat sur devis, ou {@code null}. */
+    @Embedded
+    private NegotiatedLimits negotiatedLimits;
+
+    /** Période d'essai gratuite en cours (une seule par titulaire : l'abonnement n'existait pas avant). */
+    @Column(name = "trial", nullable = false)
+    private boolean trial;
 
     @Column(name = "current_period_start", nullable = false)
     private Instant currentPeriodStart;
@@ -86,8 +95,19 @@ public class Subscription extends AuditableEntity {
         return cancelAtPeriodEnd ? currentPeriodEnd : currentPeriodEnd.plus(gracePeriod);
     }
 
-    public boolean sameTerms(UUID otherPlanId, BillingPeriod otherPeriod, int otherSeats) {
-        return planId.equals(otherPlanId) && billingPeriod == otherPeriod && seats == otherSeats;
+    /** Mêmes conditions : un paiement les prolonge au lieu d'ouvrir une nouvelle période (jamais pour un essai). */
+    public boolean sameTerms(UUID otherPlanId, BillingPeriod otherPeriod, int otherSeats, NegotiatedLimits otherLimits) {
+        return !trial && planId.equals(otherPlanId) && billingPeriod == otherPeriod && seats == otherSeats
+                && Objects.equals(negotiatedLimits, otherLimits);
+    }
+
+    /**
+     * Essai gratuit : il prend fin à son échéance, sans délai de grâce, sauf paiement entre-temps.
+     */
+    public void startTrial(UUID trialPlanId, int trialSeats, Instant start, Instant end, UUID userId) {
+        start(trialPlanId, BillingPeriod.MONTHLY, trialSeats, null, start, end, 0, userId);
+        this.trial = true;
+        this.cancelAtPeriodEnd = true;
     }
 
     /** Crédit pour le temps restant de la période en cours (prorata du prix payé, arrondi à l'unité inférieure). */
@@ -102,11 +122,12 @@ public class Subscription extends AuditableEntity {
     }
 
     /** Nouvelle période qui commence maintenant (souscription, reprise ou changement d'offre). */
-    public void start(UUID newPlanId, BillingPeriod period, int newSeats, Instant start, Instant end, long price,
-            UUID payerId) {
+    public void start(UUID newPlanId, BillingPeriod period, int newSeats, NegotiatedLimits limits, Instant start,
+            Instant end, long price, UUID payerId) {
         this.planId = Objects.requireNonNull(newPlanId, "planId");
         this.billingPeriod = Objects.requireNonNull(period, "billingPeriod");
         this.seats = newSeats;
+        this.negotiatedLimits = limits;
         this.currentPeriodStart = start;
         this.currentPeriodEnd = end;
         this.periodPrice = price;
@@ -122,6 +143,7 @@ public class Subscription extends AuditableEntity {
 
     private void paidBy(UUID payerId) {
         this.billingUserId = Objects.requireNonNull(payerId, "payerId");
+        this.trial = false;
         this.cancelAtPeriodEnd = false;
         this.renewalRemindedAt = null;
         this.expiryNotifiedAt = null;
@@ -136,6 +158,9 @@ public class Subscription extends AuditableEntity {
     }
 
     public void resume(Instant now, Duration gracePeriod) {
+        if (trial) {
+            throw new BusinessRuleException("TRIAL_NOT_RENEWABLE", "Un essai ne se renouvelle pas : souscrivez l'offre.");
+        }
         if (!cancelAtPeriodEnd || statusAt(now, gracePeriod) != SubscriptionStatus.ACTIVE) {
             throw new BusinessRuleException("SUBSCRIPTION_NOT_CANCELED", "Aucune résiliation en cours à annuler.");
         }
@@ -172,6 +197,14 @@ public class Subscription extends AuditableEntity {
 
     public int getSeats() {
         return seats;
+    }
+
+    public NegotiatedLimits getNegotiatedLimits() {
+        return negotiatedLimits;
+    }
+
+    public boolean isTrial() {
+        return trial;
     }
 
     public Instant getCurrentPeriodStart() {

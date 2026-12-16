@@ -46,7 +46,16 @@ public class SubscriptionController {
     @ApiResponse(responseCode = "422", description = "Offre gratuite ou indisponible")
     PaymentResponse checkout(@Valid @RequestBody CheckoutRequest request) {
         return PaymentResponse.from(subscriptionService.checkout(null, request.planCode(), request.billingPeriod(),
-                request.seats()));
+                request.seats(), request.paymentProvider()));
+    }
+
+    @PostMapping("/trial")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Démarrer l'essai gratuit d'une offre personnelle",
+            description = "Une seule fois, avant tout abonnement ; prend fin à l'échéance sauf paiement.")
+    @ApiResponse(responseCode = "422", description = "Offre sans essai, ou essai déjà utilisé")
+    SubscriptionResponse startTrial(@Valid @RequestBody TrialRequest request) {
+        return SubscriptionResponse.from(subscriptionService.startTrial(null, request.planCode(), request.seats()));
     }
 
     @GetMapping("/payments")

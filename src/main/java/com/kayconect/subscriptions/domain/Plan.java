@@ -34,6 +34,10 @@ public class Plan extends AuditableEntity {
     @Column(name = "per_seat", nullable = false, updatable = false)
     private boolean perSeat;
 
+    /** Sur devis : sans tarif public, souscrit par un contrat créé par l'administration. */
+    @Column(name = "quote_only", nullable = false, updatable = false)
+    private boolean quoteOnly;
+
     @Column(name = "name", nullable = false)
     private String name;
 
@@ -54,6 +58,10 @@ public class Plan extends AuditableEntity {
 
     @Column(name = "analytics_history_days")
     private Integer analyticsHistoryDays;
+
+    /** Durée de l'essai gratuit, ou {@code null} : pas d'essai. */
+    @Column(name = "trial_days")
+    private Integer trialDays;
 
     @Column(name = "monthly_price")
     private Long monthlyPrice;
@@ -78,17 +86,23 @@ public class Plan extends AuditableEntity {
      *
      * @param maxSeats             organisation sans facturation par siège uniquement
      * @param analyticsHistoryDays {@code null} : pas de limite propre à l'offre
-     * @param monthlyPrice         offres payantes uniquement, comme {@code yearlyPrice}
+     * @param trialDays            offres payantes à tarif public uniquement ; {@code null} : pas d'essai
+     * @param monthlyPrice         offres payantes à tarif public uniquement, comme {@code yearlyPrice}
      */
     public record Settings(String name, String description, int maxProfiles, int maxCards, Integer maxSeats,
-            boolean premiumTemplates, Integer analyticsHistoryDays, Long monthlyPrice, Long yearlyPrice,
-            boolean available, int displayOrder) {
+            boolean premiumTemplates, Integer analyticsHistoryDays, Integer trialDays, Long monthlyPrice,
+            Long yearlyPrice, boolean available, int displayOrder) {
     }
 
     public void update(Settings settings) {
-        if (free != (settings.monthlyPrice() == null) || free != (settings.yearlyPrice() == null)) {
-            throw new BusinessRuleException("PLAN_INVALID",
-                    free ? "Une offre gratuite n'a pas de tarif." : "Une offre payante a un tarif mensuel et annuel.");
+        boolean priced = !free && !quoteOnly;
+        if (priced != (settings.monthlyPrice() != null) || priced != (settings.yearlyPrice() != null)) {
+            throw new BusinessRuleException("PLAN_INVALID", priced
+                    ? "Une offre payante a un tarif mensuel et annuel."
+                    : "Une offre gratuite ou sur devis n'a pas de tarif public.");
+        }
+        if (!priced && settings.trialDays() != null) {
+            throw new BusinessRuleException("PLAN_INVALID", "Seule une offre à tarif public propose un essai.");
         }
         if ((scope == PlanScope.ORGANIZATION && !perSeat) != (settings.maxSeats() != null)) {
             throw new BusinessRuleException("PLAN_INVALID",
@@ -106,16 +120,17 @@ public class Plan extends AuditableEntity {
         this.maxSeats = settings.maxSeats();
         this.premiumTemplates = settings.premiumTemplates();
         this.analyticsHistoryDays = settings.analyticsHistoryDays();
+        this.trialDays = settings.trialDays();
         this.monthlyPrice = settings.monthlyPrice();
         this.yearlyPrice = settings.yearlyPrice();
         this.available = settings.available();
         this.displayOrder = settings.displayOrder();
     }
 
-    /** Prix d'une période, multiplié par le nombre de sièges pour une offre par siège. */
+    /** Prix public d'une période, multiplié par le nombre de sièges pour une offre par siège. */
     public long price(BillingPeriod period, int seats) {
-        if (free) {
-            return 0;
+        if (free || quoteOnly) {
+            throw new IllegalStateException("Plan " + code + " has no public price");
         }
         long unit = period == BillingPeriod.MONTHLY ? monthlyPrice : yearlyPrice;
         return perSeat ? Math.multiplyExact(unit, seats) : unit;
@@ -151,6 +166,14 @@ public class Plan extends AuditableEntity {
 
     public boolean isPerSeat() {
         return perSeat;
+    }
+
+    public boolean isQuoteOnly() {
+        return quoteOnly;
+    }
+
+    public Integer getTrialDays() {
+        return trialDays;
     }
 
     public String getName() {

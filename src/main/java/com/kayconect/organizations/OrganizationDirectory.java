@@ -31,6 +31,15 @@ public class OrganizationDirectory {
                         organization.getBrandColor()));
     }
 
+    /** Coordonnées de facturation, quel que soit le statut de l'organisation. */
+    public Optional<OrganizationBillingDetails> findBillingDetails(UUID organizationId) {
+        return organizationRepository.findById(organizationId)
+                .map(organization -> new OrganizationBillingDetails(
+                        organization.getLegalName() != null ? organization.getLegalName() : organization.getName(),
+                        organization.getRegistrationNumber(), organization.getTaxId(), organization.getEmail(),
+                        organization.getAddressLine(), organization.getCity(), organization.getCountryCode()));
+    }
+
     public boolean isActive(UUID organizationId) {
         return organizationRepository.findById(organizationId).map(Organization::isActive).orElse(false);
     }

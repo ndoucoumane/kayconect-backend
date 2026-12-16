@@ -1,16 +1,33 @@
 package com.kayconect.subscriptions.application;
 
+import java.util.Map;
+import java.util.Optional;
+
 /**
  * Prestataire d'encaissement. Il reçoit une commande et renvoie ce que le client doit faire pour
- * régler ; le règlement est ensuite confirmé par {@link PaymentAdminService} (prestataire manuel) ou,
- * pour un prestataire en ligne, par sa notification.
+ * régler. Le règlement est ensuite constaté soit par l'administration ({@link PaymentAdminService},
+ * prestataire manuel), soit par une notification signée du prestataire ({@link PaymentEventService}).
+ *
+ * <p>Plusieurs prestataires peuvent coexister ; les commandes utilisent celui configuré par défaut
+ * ({@code kayconect.billing.default-provider}).
  */
 public interface PaymentProvider {
 
-    /** Identifiant enregistré avec chaque paiement (ex. {@code MANUAL}). */
+    /** Identifiant enregistré avec chaque paiement et utilisé dans l'URL de notification (ex. {@code MANUAL}). */
     String name();
 
     PaymentInstructions initiate(PaymentRequest request);
+
+    /**
+     * Vérifie l'authenticité d'une notification (signature) et la traduit.
+     *
+     * @param headers en-têtes HTTP, sans distinction de casse
+     * @return vide si ce prestataire n'envoie pas de notifications
+     * @throws com.kayconect.common.exception.UnauthorizedException si la signature est absente ou invalide
+     */
+    default Optional<PaymentNotification> verifyNotification(Map<String, String> headers, byte[] body) {
+        return Optional.empty();
+    }
 
     /**
      * @param amount montant à régler, en unités de la devise (le franc CFA n'a pas de subdivision)
@@ -22,5 +39,19 @@ public interface PaymentProvider {
      * @param text consignes affichées au client (et envoyées par email)
      */
     record PaymentInstructions(String text) {
+    }
+
+    /**
+     * @param eventId           identifiant unique de l'événement chez le prestataire (clé d'idempotence)
+     * @param reference         référence KayConect de la commande
+     * @param providerReference référence de l'opération chez le prestataire
+     */
+    record PaymentNotification(String eventId, String reference, Outcome outcome, long amount, String currency,
+            String providerReference) {
+    }
+
+    enum Outcome {
+        SUCCEEDED,
+        FAILED
     }
 }

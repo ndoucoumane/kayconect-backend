@@ -112,8 +112,21 @@ kayconect:
     renewal-reminder: 7d
     # Consignes du prestataire manuel ({reference}, {amount}, {currency} sont remplacés).
     manual-instructions: ${KAYCONECT_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre offre sera activée dès réception du paiement.}
+    # Prestataire des nouvelles commandes (MANUAL : confirmation des règlements par l'administration).
+    default-provider: ${KAYCONECT_BILLING_DEFAULT_PROVIDER:MANUAL}
     # Rappels de renouvellement et avis de fin d'offre (UTC).
     lifecycle-cron: "0 0 8 * * *"
+  invoicing:
+    # Numéros {prefix}-{année}-{séquence} ; mentions du vendeur reprises sur chaque facture.
+    number-prefix: KC
+    seller-name: ${KAYCONECT_INVOICE_SELLER_NAME:KayConect}
+    seller-address: ${KAYCONECT_INVOICE_SELLER_ADDRESS:}
+    seller-tax-id: ${KAYCONECT_INVOICE_SELLER_TAX_ID:}
+    seller-registration-number: ${KAYCONECT_INVOICE_SELLER_REGISTRATION:}
+    seller-email: ${KAYCONECT_INVOICE_SELLER_EMAIL:}
+    # Taxe incluse dans les prix, en points de base (1800 = 18 %) ; 0 par défaut.
+    tax-label: TVA
+    tax-rate-basis-points: ${KAYCONECT_INVOICE_TAX_RATE_BP:0}
   mail:
     from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
   storage:

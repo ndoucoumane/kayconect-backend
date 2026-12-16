@@ -15,10 +15,10 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
 
     Optional<Subscription> findByOrganizationId(UUID organizationId);
 
-    /** Échéance proche, renouvellement non encore rappelé pour la période en cours. */
+    /** Échéance proche (abonnement non résilié, ou essai), non encore rappelée pour la période en cours. */
     @Query("""
             select s from Subscription s
-            where s.cancelAtPeriodEnd = false
+            where (s.cancelAtPeriodEnd = false or s.trial = true)
               and s.currentPeriodEnd > :now and s.currentPeriodEnd <= :horizon
               and s.renewalRemindedAt is null
             """)
