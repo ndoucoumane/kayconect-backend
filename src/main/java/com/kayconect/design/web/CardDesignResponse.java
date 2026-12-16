@@ -1,0 +1,26 @@
+package com.kayconect.design.web;
+
+import com.kayconect.design.application.CardDesignView;
+import com.kayconect.design.config.DesignConfig;
+import com.kayconect.design.config.DesignOverrides;
+import com.kayconect.design.domain.TemplateTier;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.UUID;
+
+public record CardDesignResponse(
+        UUID cardId,
+        String templateKey,
+        String templateName,
+        TemplateTier templateTier,
+        @Schema(description = "Version du modèle utilisée par la carte") int templateVersion,
+        @Schema(description = "Une version plus récente du modèle est disponible") boolean upgradeAvailable,
+        @Schema(description = "Faux : modèle par défaut, aucun design choisi") boolean customized,
+        DesignOverrides overrides,
+        @Schema(description = "Design effectif, tel qu'affiché sur la page publique") DesignConfig design) {
+
+    static CardDesignResponse from(CardDesignView view) {
+        return new CardDesignResponse(view.cardId(), view.template().getKey(), view.template().getName(),
+                view.template().getTier(), view.pinnedVersion(), view.upgradeAvailable(), view.customized(),
+                view.overrides(), view.effective());
+    }
+}

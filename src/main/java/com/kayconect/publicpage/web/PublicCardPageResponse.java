@@ -1,5 +1,6 @@
 package com.kayconect.publicpage.web;
 
+import com.kayconect.design.config.DesignConfig;
 import com.kayconect.profiles.PublicProfile;
 import com.kayconect.publicpage.application.ContactActions;
 import com.kayconect.publicpage.application.PublicCardPage;
@@ -16,7 +17,11 @@ public record PublicCardPageResponse(
         String aliasUrl,
         String headline,
         Profile profile,
-        Actions actions) {
+        Actions actions,
+        @Schema(description = "Design effectif de la carte (modèle et personnalisations)") Design design) {
+
+    public record Design(String templateKey, int templateVersion, DesignConfig config) {
+    }
 
     public record Profile(
             String slug,
@@ -93,6 +98,7 @@ public record PublicCardPageResponse(
                         profile.documents().stream()
                                 .map(doc -> new Document(doc.title(), doc.contentType(), doc.sizeBytes(), doc.url())).toList()),
                 new Actions(actions.call(), actions.whatsapp(), actions.email(), actions.website(), actions.vcard(),
-                        actions.share()));
+                        actions.share()),
+                new Design(page.design().templateKey(), page.design().templateVersion(), page.design().config()));
     }
 }

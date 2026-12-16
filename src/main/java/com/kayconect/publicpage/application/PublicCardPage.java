@@ -1,5 +1,6 @@
 package com.kayconect.publicpage.application;
 
+import com.kayconect.design.ResolvedDesign;
 import com.kayconect.profiles.PublicProfile;
 
 /**
@@ -12,5 +13,6 @@ public record PublicCardPage(
         String aliasUrl,
         String headline,
         PublicProfile profile,
-        ContactActions actions) {
+        ContactActions actions,
+        ResolvedDesign design) {
 }
