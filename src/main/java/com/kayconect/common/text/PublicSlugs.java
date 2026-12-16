@@ -1,13 +1,14 @@
-package com.kayconect.profiles.domain;
+package com.kayconect.common.text;
 
 import com.kayconect.common.validation.ValidationPatterns;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Règles des slugs de profil : format URL, longueur, mots réservés aux routes de la plateforme.
+ * Règles des identifiants publics lisibles (slug de profil, alias de carte) : format URL,
+ * longueur, mots réservés aux routes de la plateforme.
  */
-public final class ProfileSlugs {
+public final class PublicSlugs {
 
     public static final int MIN_LENGTH = 3;
     public static final int MAX_LENGTH = 63;
@@ -23,7 +24,7 @@ public final class ProfileSlugs {
         RESERVED
     }
 
-    private ProfileSlugs() {
+    private PublicSlugs() {
     }
 
     public static Optional<Problem> check(String slug) {

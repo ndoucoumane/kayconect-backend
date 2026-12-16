@@ -7,7 +7,7 @@ import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.exception.ConflictException;
 import com.kayconect.common.text.SlugGenerator;
 import com.kayconect.profiles.domain.ProfessionalProfile;
-import com.kayconect.profiles.domain.ProfileSlugs;
+import com.kayconect.common.text.PublicSlugs;
 import com.kayconect.profiles.domain.ProfileStatus;
 import com.kayconect.profiles.infrastructure.ProfileRepository;
 import java.util.Optional;
@@ -123,7 +123,7 @@ public class ProfileService {
 
     public SlugAvailability checkSlug(String slug) {
         authorizationService.personalContext();
-        Optional<ProfileSlugs.Problem> problem = ProfileSlugs.check(slug);
+        Optional<PublicSlugs.Problem> problem = PublicSlugs.check(slug);
         if (problem.isPresent()) {
             return new SlugAvailability(slug, false, problem.get().name());
         }
@@ -152,8 +152,8 @@ public class ProfileService {
     }
 
     private String reserveSlug(String slug) {
-        ProfileSlugs.check(slug).ifPresent(problem -> {
-            throw problem == ProfileSlugs.Problem.RESERVED
+        PublicSlugs.check(slug).ifPresent(problem -> {
+            throw problem == PublicSlugs.Problem.RESERVED
                     ? new BusinessRuleException("SLUG_RESERVED", "Cet identifiant est réservé.")
                     : new BusinessRuleException("SLUG_INVALID", "Identifiant invalide.");
         });
@@ -165,7 +165,7 @@ public class ProfileService {
 
     private String generateSlug(String fullName) {
         String base = SlugGenerator.slugify(fullName, "profil");
-        String candidate = ProfileSlugs.check(base).isEmpty() ? base : SlugGenerator.withRandomSuffix(base);
+        String candidate = PublicSlugs.check(base).isEmpty() ? base : SlugGenerator.withRandomSuffix(base);
         for (int attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
             if (!profileRepository.existsBySlug(candidate)) {
                 return candidate;
