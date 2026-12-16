@@ -1,0 +1,43 @@
+package com.kayconect.authentication;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.icegreen.greenmail.junit5.GreenMailExtension;
+import com.icegreen.greenmail.util.ServerSetupTest;
+import com.kayconect.authentication.application.AccountEmail;
+import com.kayconect.authentication.infrastructure.SmtpAccountEmailSender;
+import jakarta.mail.internet.MimeMessage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+
+/**
+ * Envoi SMTP réel vers un serveur de test en mémoire.
+ */
+class SmtpAccountEmailSenderTests {
+
+    @RegisterExtension
+    static final GreenMailExtension GREEN_MAIL = new GreenMailExtension(ServerSetupTest.SMTP.dynamicPort());
+
+    @Test
+    void sendsVerificationEmailOverSmtp() throws Exception {
+        JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
+        mailSender.setHost("localhost");
+        mailSender.setPort(GREEN_MAIL.getSmtp().getPort());
+        mailSender.setDefaultEncoding("UTF-8");
+        SmtpAccountEmailSender sender = new SmtpAccountEmailSender(mailSender, "KayConect <no-reply@kayconect.com>");
+
+        sender.send(new AccountEmail(AccountEmail.Type.EMAIL_VERIFICATION, "awa@example.sn", "Awa",
+                "https://app.kayconect.test/verify-email?token=abc"));
+
+        MimeMessage[] received = GREEN_MAIL.getReceivedMessages();
+        assertThat(received).hasSize(1);
+        assertThat(received[0].getAllRecipients()[0].toString()).isEqualTo("awa@example.sn");
+        assertThat(received[0].getFrom()[0].toString()).contains("no-reply@kayconect.com");
+        assertThat(received[0].getSubject()).isEqualTo("KayConect — Confirmez votre adresse email");
+        assertThat((String) received[0].getContent())
+                .contains("Bonjour Awa")
+                .contains("L'équipe KayConect")
+                .contains("https://app.kayconect.test/verify-email?token=abc");
+    }
+}

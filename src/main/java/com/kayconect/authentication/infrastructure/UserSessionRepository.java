@@ -1,0 +1,30 @@
+package com.kayconect.authentication.infrastructure;
+
+import com.kayconect.authentication.domain.UserSession;
+import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface UserSessionRepository extends JpaRepository<UserSession, UUID> {
+
+    /** Sérialise les rotations concurrentes d'un même refresh token. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from UserSession s where s.id = :id")
+    Optional<UserSession> lockById(@Param("id") UUID id);
+
+    @Query("""
+            select s from UserSession s
+            where s.userId = :userId and s.revokedAt is null and s.expiresAt > :now
+            order by s.lastUsedAt desc
+            """)
+    List<UserSession> findActiveByUserId(@Param("userId") UUID userId, @Param("now") Instant now);
+
+    @Query("select s from UserSession s where s.userId = :userId and s.revokedAt is null")
+    List<UserSession> findNotRevokedByUserId(@Param("userId") UUID userId);
+}

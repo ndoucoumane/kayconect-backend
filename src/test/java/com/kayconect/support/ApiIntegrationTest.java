@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kayconect.authentication.application.AccountEmail;
 import com.kayconect.authorization.OrganizationRole;
 import com.kayconect.common.security.AuthenticatedUser;
 import com.kayconect.identity.CreateUserCommand;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -30,6 +32,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  */
 public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
 
+    protected static final String PASSWORD = "Un-mot-de-passe-solide-42";
+
     @Autowired
     protected MockMvc mockMvc;
 
@@ -38,6 +42,17 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     protected UserService userService;
+
+    @Autowired
+    protected MutableClock clock;
+
+    @Autowired
+    protected CapturingAccountEmailSender mailbox;
+
+    @AfterEach
+    void resetClock() {
+        clock.reset();
+    }
 
     protected static String uniqueEmail() {
         return "user-" + UUID.randomUUID() + "@kayconect.test";
@@ -69,6 +84,44 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    /** Inscription via l'API ; le compte reste en attente de vérification. */
+    protected UserSummary register(String email) throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", email, "password", PASSWORD, "firstName", "Awa", "lastName", "Diop"))))
+                .andExpect(status().isAccepted());
+        return userService.findByEmail(email).orElseThrow();
+    }
+
+    /** Inscription puis vérification de l'email via le lien reçu : compte actif. */
+    protected UserSummary registerVerified() throws Exception {
+        String email = uniqueEmail();
+        register(email);
+        AccountEmail verification = mailbox.lastSentTo(email, AccountEmail.Type.EMAIL_VERIFICATION).orElseThrow();
+        mockMvc.perform(post("/api/v1/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("token", CapturingAccountEmailSender.tokenOf(verification)))))
+                .andExpect(status().isNoContent());
+        return userService.findByEmail(email).orElseThrow();
+    }
+
+    /** Connexion réussie : renvoie la réponse JSON (accessToken, refreshToken...). */
+    protected JsonNode login(String email, String password) throws Exception {
+        return readJson(mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", email, "password", password))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    protected static RequestPostProcessor bearer(String accessToken) {
+        return request -> {
+            request.addHeader("Authorization", "Bearer " + accessToken);
+            return request;
+        };
+    }
+
+    protected static RequestPostProcessor bearer(JsonNode tokens) {
+        return bearer(tokens.get("accessToken").asText());
     }
 
     protected String json(Object body) throws Exception {

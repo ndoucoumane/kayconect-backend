@@ -1,22 +1,23 @@
 package com.kayconect.core.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
- * Configuration de sécurité de base (secure by default).
+ * Configuration de sécurité (secure by default).
  *
- * <p>API stateless : pas de session HTTP, pas de formulaire de login. Seuls les endpoints de
- * santé et de documentation sont publics ; toute autre requête est rejetée en 401 tant que
- * l'authentification JWT (lot 2) n'est pas en place.
+ * <p>API stateless authentifiée par JWT Bearer (resource server). Seuls la santé, la documentation
+ * et les endpoints d'authentification sont publics ; toute autre requête exige un access token
+ * valide dont la session est active.
  */
 @Configuration
 @EnableWebSecurity
@@ -32,26 +33,32 @@ public class SecurityConfig {
         "/swagger-ui/**"
     };
 
+    static final String PUBLIC_AUTH_ENDPOINTS = "/api/v1/auth/**";
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter,
+            ObjectMapper objectMapper) throws Exception {
+        ProblemDetailSecurityHandler problemHandler = new ProblemDetailSecurityHandler(objectMapper);
         return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable())
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .requestCache(cache -> cache.disable())
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS).permitAll()
                         .anyRequest().authenticated())
                 .build();
-    }
-
-    /**
-     * Empêche Spring Boot de générer un utilisateur par défaut avec mot de passe affiché dans les logs.
-     */
-    @Bean
-    UserDetailsService userDetailsService() {
-        return new InMemoryUserDetailsManager();
     }
 }

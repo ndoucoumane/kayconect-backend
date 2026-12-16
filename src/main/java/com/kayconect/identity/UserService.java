@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -25,9 +26,11 @@ import org.springframework.validation.annotation.Validated;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    UserService(UserRepository userRepository) {
+    UserService(UserRepository userRepository, ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -69,11 +72,20 @@ public class UserService {
         return toSummary(userRepository.saveAndFlush(user));
     }
 
+    /**
+     * Change le statut du compte et publie {@link UserStatusChanged} si le statut évolue.
+     */
     @Transactional
     public UserSummary changeStatus(UUID userId, UserStatus status) {
         User user = findOrThrow(userId);
+        UserStatus previous = user.getStatus();
+        if (previous == status) {
+            return toSummary(user);
+        }
         user.changeStatus(status);
-        return toSummary(userRepository.saveAndFlush(user));
+        UserSummary summary = toSummary(userRepository.saveAndFlush(user));
+        eventPublisher.publishEvent(new UserStatusChanged(userId, previous, status));
+        return summary;
     }
 
     @Transactional

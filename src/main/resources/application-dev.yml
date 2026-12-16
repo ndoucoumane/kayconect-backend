@@ -5,6 +5,10 @@ spring:
     password: ${KAYCONECT_DB_PASSWORD:kayconect}
   jpa:
     show-sql: false
+  mail:
+    # Mailpit (docker compose) : interface web sur http://localhost:8026
+    host: ${KAYCONECT_MAIL_HOST:localhost}
+    port: ${KAYCONECT_MAIL_PORT:1026}
 
 management:
   endpoint:
@@ -15,3 +19,11 @@ logging:
   level:
     com.kayconect: DEBUG
     org.flywaydb: INFO
+
+kayconect:
+  frontend:
+    base-url: ${KAYCONECT_FRONTEND_BASE_URL:http://localhost:3000}
+  auth:
+    jwt:
+      # Secret de développement local uniquement. Le profil prod n'a aucune valeur par défaut.
+      secret: ${KAYCONECT_JWT_SECRET:dev-only-insecure-jwt-secret-change-me-0123456789}
