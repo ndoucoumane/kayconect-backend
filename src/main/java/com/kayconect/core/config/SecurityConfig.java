@@ -40,6 +40,9 @@ public class SecurityConfig {
     /** Consultation publique des cartes (QR Code, NFC, lien partagé) : lecture seule. */
     static final String PUBLIC_READ_ENDPOINTS = "/api/v1/public/**";
 
+    /** Formulaire public d'échange de coordonnées d'une carte (consentement et limitation par IP). */
+    static final String PUBLIC_CONTACT_REQUESTS = "/api/v1/public/cards/*/contact-requests";
+
     /** URLs permanentes des cartes (QR Code, NFC, partage) : enregistrement puis redirection. */
     static final String[] PUBLIC_CARD_URLS = {"/p/*", "/c/*"};
 
@@ -68,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_READ_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_CARD_URLS).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_CONTACT_REQUESTS).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }

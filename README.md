@@ -76,6 +76,7 @@ src/main/java/com/kayconect/
 ├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c, scans et statistiques
 ├── publicpage/           # page publique filtrée, liens d'action, vCard
 ├── design/               # Design Studio : modèles versionnés, personnalisation des cartes
+├── contacts/             # contacts et prospects, suivi, export, formulaire public
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -96,6 +97,7 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `storage → common` · `profiles → authorization, storage, common` ·
 `cards → profiles, authorization, common` · `sharing → cards, authorization, common` ·
 `publicpage → cards, profiles, design, organizations, common` · `design → cards, authorization, common`.
+`contacts → cards, memberships, authorization, identity, mailing, common`.
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
@@ -167,6 +169,17 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET / PUT | `/api/v1/platform/design/templates/{key}` | Consulter / modifier les informations |
 | POST | `/api/v1/platform/design/templates/{key}/versions` · `/publish` · `/retire` | Nouvelle version immuable, publication, retrait ([ADR 0008](docs/adr/0008-design-studio.md)) |
 
+### Contacts et prospects (`Authorization: Bearer <accessToken>`) — [ADR 0010](docs/adr/0010-contacts-and-leads.md)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| POST / GET | `/api/v1/contacts[?organizationId=&q=&tag=&category=&status=]` | Enregistrer / rechercher (personnels, ou d'entreprise) |
+| GET / PUT / DELETE | `/api/v1/contacts/{id}` | Détail (notes, interactions, mes rappels) / modifier / **effacer définitivement** |
+| POST / DELETE | `/api/v1/contacts/{id}/notes[/{noteId}]` | Notes |
+| POST | `/api/v1/contacts/{id}/interactions` · `/reminders` | Historique des échanges · rappels |
+| GET · PATCH | `/api/v1/contacts/reminders/due` · `/reminders/{id}` | Mes rappels à traiter · fait / à refaire |
+| GET | `/api/v1/contacts/tags` · `/export.csv` · `/export.vcf` | Tags · export (CSV protégé contre l'injection de formules, vCard) |
+
 ### Accès public (sans authentification)
 
 | Méthode | Endpoint | Description |
@@ -175,6 +188,7 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |
 | GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement), actions (appel, WhatsApp, email, vCard, partage) et design effectif ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |
 | GET | `/api/v1/public/cards/alias/{alias}` | Idem, par alias |
+| POST | `/api/v1/public/cards/{publicId}/contact-requests` | Laisser ses coordonnées (consentement obligatoire, 5 envois/heure/IP) |
 | GET | `/api/v1/public/cards/{publicId}/vcard` | Fiche contact `.vcf` (vCard 3.0, photo intégrée si JPEG/PNG ≤ 1 Mo) |
 
 ### Organisations et membres (`Authorization: Bearer <accessToken>`)
