@@ -215,6 +215,43 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 .as("total = HT + taxe").isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void cardOrdersAndStockAreConstrained() {
+        UUID userId = UUID.randomUUID();
+        insertUser(userId, "db-" + userId + "@kayconect.test");
+        UUID dakar = jdbcTemplate.queryForObject("select id from delivery_zones where code = 'DAKAR'", UUID.class);
+        UUID productId = jdbcTemplate.queryForObject("select id from card_products where code = 'PVC_QR'", UUID.class);
+
+        assertThatThrownBy(() -> insertCardOrder(userId, "DELIVERY", dakar, null, 5000, 1000, 6000))
+                .as("une livraison a une adresse").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertCardOrder(userId, "PICKUP", null, null, 5000, 1000, 6000))
+                .as("un retrait est gratuit").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertCardOrder(userId, "PICKUP", null, null, 5000, 0, 4000))
+                .as("total = lignes + livraison").isInstanceOf(DataIntegrityViolationException.class);
+        insertCardOrder(userId, "DELIVERY", dakar, "12 rue Carnot", 5000, 1000, 6000);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("update card_products set stock_quantity = -1 where id = ?",
+                productId)).as("stock jamais négatif").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into stock_movements (id, product_id, kind, quantity, stock_after, occurred_at, created_at,
+                                             updated_at, version)
+                values (?, ?, 'RESERVATION', -1, 0, now(), now(), now(), 0)
+                """, UUID.randomUUID(), productId))
+                .as("une réservation désigne sa commande").isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void insertCardOrder(UUID userId, String fulfillment, UUID zoneId, String addressLine, long items,
+            long fee, long total) {
+        jdbcTemplate.update("""
+                insert into card_orders (id, reference, user_id, requested_by, status, fulfillment, delivery_zone_id,
+                    delivery_zone_name, recipient_name, recipient_phone, address_line, city, country_code, items_amount,
+                    delivery_fee, total_amount, currency, provider, expires_at, created_at, updated_at, version)
+                values (?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, 'Awa Diop', '+221771234567', ?, 'Dakar', 'SN', ?, ?, ?,
+                    'XOF', 'MANUAL', now(), now(), now(), 0)
+                """, UUID.randomUUID(), "CMD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(), userId,
+                userId, fulfillment, zoneId, zoneId == null ? null : "Dakar", addressLine, items, fee, total);
+    }
+
     private void insertPayment(UUID userId, UUID planId, long price, long credit, long amount, String status) {
         jdbcTemplate.update("""
                 insert into subscription_payments (id, reference, user_id, plan_id, billing_period, seats, kind, price,

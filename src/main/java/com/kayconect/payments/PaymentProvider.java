@@ -1,15 +1,15 @@
-package com.kayconect.subscriptions.application;
+package com.kayconect.payments;
 
 import java.util.Map;
 import java.util.Optional;
 
 /**
  * Prestataire d'encaissement. Il reçoit une commande et renvoie ce que le client doit faire pour
- * régler. Le règlement est ensuite constaté soit par l'administration ({@link PaymentAdminService},
- * prestataire manuel), soit par une notification signée du prestataire ({@link PaymentEventService}).
+ * régler. Le règlement est ensuite constaté soit par l'administration (prestataire manuel), soit par une
+ * notification signée du prestataire, transmise au module vendeur ({@link PayableOrders}).
  *
- * <p>Plusieurs prestataires peuvent coexister ; les commandes utilisent celui configuré par défaut
- * ({@code kayconect.billing.default-provider}).
+ * <p>Plusieurs prestataires peuvent coexister ; le client choisit le sien à la commande, sinon celui
+ * configuré par défaut s'applique ({@code kayconect.payments.default-provider}).
  */
 public interface PaymentProvider {
 

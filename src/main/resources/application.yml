@@ -110,12 +110,20 @@ kayconect:
     payment-ttl: 7d
     grace-period: 7d
     renewal-reminder: 7d
-    # Consignes du prestataire manuel ({reference}, {amount}, {currency} sont remplacés).
-    manual-instructions: ${KAYCONECT_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre offre sera activée dès réception du paiement.}
-    # Prestataire des nouvelles commandes (MANUAL : confirmation des règlements par l'administration).
-    default-provider: ${KAYCONECT_BILLING_DEFAULT_PROVIDER:MANUAL}
     # Rappels de renouvellement et avis de fin d'offre (UTC).
     lifecycle-cron: "0 0 8 * * *"
+  payments:
+    # Prestataire des commandes sans choix du client (MANUAL : confirmation des règlements par l'administration).
+    default-provider: ${KAYCONECT_BILLING_DEFAULT_PROVIDER:MANUAL}
+    # Consignes du prestataire manuel ({reference}, {amount}, {currency} sont remplacés).
+    manual-instructions: ${KAYCONECT_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre commande sera traitée dès réception du paiement.}
+  physical-cards:
+    # Délai de règlement d'une commande de cartes : à l'échéance, ses supports réservés sont rendus au stock.
+    payment-ttl: 7d
+    # Point de retrait communiqué quand une commande est prête.
+    pickup-address: ${KAYCONECT_PICKUP_ADDRESS:KayConect, Dakar, Sénégal}
+    # Expiration des commandes non réglées (UTC, toutes les heures).
+    expiry-cron: "0 15 * * * *"
   invoicing:
     # Numéros {prefix}-{année}-{séquence} ; mentions du vendeur reprises sur chaque facture.
     number-prefix: KC

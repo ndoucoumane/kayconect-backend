@@ -1,4 +1,4 @@
-package com.kayconect.subscriptions.application;
+package com.kayconect.common.text;
 
 import java.util.Locale;
 

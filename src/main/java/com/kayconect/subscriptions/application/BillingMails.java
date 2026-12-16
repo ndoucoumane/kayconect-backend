@@ -1,5 +1,6 @@
 package com.kayconect.subscriptions.application;
 
+import com.kayconect.common.text.Amounts;
 import com.kayconect.organizations.OrganizationBranding;
 import com.kayconect.organizations.OrganizationDirectory;
 import com.kayconect.subscriptions.domain.BillingSubject;

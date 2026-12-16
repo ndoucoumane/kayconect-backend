@@ -1,6 +1,6 @@
-package com.kayconect.subscriptions.infrastructure;
+package com.kayconect.payments.infrastructure;
 
-import com.kayconect.subscriptions.domain.PaymentEvent;
+import com.kayconect.payments.domain.PaymentEvent;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
