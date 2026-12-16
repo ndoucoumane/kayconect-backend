@@ -89,6 +89,37 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void cardInvariantsAreEnforcedByTheDatabase() {
+        UUID ownerId = UUID.randomUUID();
+        insertUser(ownerId, "db-" + ownerId + "@kayconect.test");
+        UUID profileId = insertProfile(ownerId, "db-" + UUID.randomUUID());
+        insertCard(ownerId, profileId, "AAAAAAAAAAA1", "ACTIVE", true, null);
+
+        assertThatThrownBy(() -> insertCard(ownerId, profileId, "AAAAAAAAAAA2", "ACTIVE", true, null))
+                .as("une seule carte principale par utilisateur")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertCard(ownerId, profileId, "AAAAAAAAAAA1", "DRAFT", false, null))
+                .as("identifiant public unique")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertCard(ownerId, profileId, "trop-court", "DRAFT", false, null))
+                .as("format de l'identifiant public")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertCard(ownerId, profileId, "AAAAAAAAAAA3", "ARCHIVED", false, "alias-garde"))
+                .as("une carte archivée n'a plus d'alias")
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void insertCard(UUID ownerId, UUID profileId, String publicId, String status, boolean primary,
+            String alias) {
+        jdbcTemplate.update("""
+                insert into digital_cards (id, owner_user_id, profile_id, public_id, alias, label, status, is_primary,
+                                           archived_at, created_at, updated_at, version)
+                values (?, ?, ?, ?, ?, 'Carte', ?, ?, ?, now(), now(), 0)
+                """, UUID.randomUUID(), ownerId, profileId, publicId + "", alias, status, primary,
+                "ARCHIVED".equals(status) ? java.time.OffsetDateTime.now() : null);
+    }
+
     private UUID insertProfile(UUID ownerId, String slug) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""

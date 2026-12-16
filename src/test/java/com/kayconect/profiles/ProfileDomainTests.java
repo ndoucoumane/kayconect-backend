@@ -6,7 +6,7 @@ import com.kayconect.profiles.domain.ContactField;
 import com.kayconect.profiles.domain.ContactVisibility;
 import com.kayconect.profiles.domain.ProfessionalProfile;
 import com.kayconect.profiles.domain.ProfileDetails;
-import com.kayconect.profiles.domain.ProfileSlugs;
+import com.kayconect.common.text.PublicSlugs;
 import com.kayconect.profiles.domain.SocialPlatform;
 import com.kayconect.profiles.domain.Visibility;
 import java.net.URI;
@@ -43,7 +43,7 @@ class ProfileDomainTests {
     @ParameterizedTest
     @ValueSource(strings = {"awa-diop", "a1b", "keblink-digital-2026"})
     void acceptsValidSlugs(String slug) {
-        assertThat(ProfileSlugs.check(slug)).isEmpty();
+        assertThat(PublicSlugs.check(slug)).isEmpty();
     }
 
     @ParameterizedTest
@@ -51,8 +51,8 @@ class ProfileDomainTests {
         "ab,INVALID_FORMAT", "Awa-Diop,INVALID_FORMAT", "awa--diop,INVALID_FORMAT", "-awa,INVALID_FORMAT",
         "awa_diop,INVALID_FORMAT", "admin,RESERVED", "api,RESERVED", "login,RESERVED"
     })
-    void rejectsInvalidOrReservedSlugs(String slug, ProfileSlugs.Problem expected) {
-        assertThat(ProfileSlugs.check(slug)).contains(expected);
+    void rejectsInvalidOrReservedSlugs(String slug, PublicSlugs.Problem expected) {
+        assertThat(PublicSlugs.check(slug)).contains(expected);
     }
 
     @ParameterizedTest

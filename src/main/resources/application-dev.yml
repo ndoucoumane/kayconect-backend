@@ -27,6 +27,8 @@ kayconect:
     access-key: ${KAYCONECT_STORAGE_ACCESS_KEY:kayconect}
     secret-key: ${KAYCONECT_STORAGE_SECRET_KEY:kayconect-dev-secret}
     create-bucket-if-missing: true
+  public:
+    base-url: ${KAYCONECT_PUBLIC_BASE_URL:http://localhost:3000}
   frontend:
     base-url: ${KAYCONECT_FRONTEND_BASE_URL:http://localhost:3000}
   auth:

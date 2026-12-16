@@ -85,6 +85,11 @@ kayconect:
     version: v1
   frontend:
     base-url: ${KAYCONECT_FRONTEND_BASE_URL}
+  public:
+    # Base des URLs publiques des cartes (QR Code, NFC, partage) : {base}/p/{publicId}, {base}/c/{alias}
+    base-url: ${KAYCONECT_PUBLIC_BASE_URL}
+  cards:
+    max-per-user: ${KAYCONECT_CARDS_MAX_PER_USER:5}
   mail:
     from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
   storage:

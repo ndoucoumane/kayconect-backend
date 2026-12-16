@@ -48,7 +48,8 @@ docker compose up -d            # PostgreSQL (5440), Mailpit (SMTP 1026, UI 8026
 En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAYCONECT_DB_PASSWORD`,
 `KAYCONECT_JWT_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`), `KAYCONECT_MAIL_HOST`,
 `KAYCONECT_FRONTEND_BASE_URL`, `KAYCONECT_STORAGE_ENDPOINT`, `KAYCONECT_STORAGE_ACCESS_KEY` et
-`KAYCONECT_STORAGE_SECRET_KEY` (le bucket doit exister en production). L'application refuse de démarrer sinon.
+`KAYCONECT_STORAGE_SECRET_KEY` (le bucket doit exister en production) et
+`KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`). L'application refuse de démarrer sinon.
 
 Variables d'environnement (toutes préfixées `KAYCONECT_`) : voir [.env.example](.env.example).
 En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml` ; en `prod`, `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME` et `KAYCONECT_DB_PASSWORD` sont obligatoires.
@@ -68,6 +69,7 @@ src/main/java/com/kayconect/
 ├── common/               # noyau partagé : erreurs RFC 9457, audit, pagination, validations
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
+├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
@@ -85,7 +87,8 @@ Chaque nouveau module métier est un sous-package direct de `com.kayconect`.
 Graphe de dépendances (vérifié par `ModularityTests`) :
 `identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
 `organizations → memberships, authorization, common` · `authentication → identity, common` ·
-`storage → common` · `profiles → authorization, storage, common`.
+`storage → common` · `profiles → authorization, storage, common` ·
+`cards → profiles, authorization, common`.
 
 ## API (v1)
 
@@ -125,6 +128,24 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 | PUT / DELETE | `/api/v1/profiles/{id}/photo` | Photo (multipart `file` : JPEG, PNG, WebP ≤ 5 Mo) |
 | POST / PUT / DELETE | `/api/v1/profiles/{id}/documents[/{documentId}]` | Documents (multipart `file` : PDF ≤ 10 Mo) |
 | GET | `/api/v1/organizations/{orgId}/profiles[/{id}]` | Profils associés à l'organisation (OWNER/ADMIN) |
+
+### Cartes numériques (`Authorization: Bearer <accessToken>`)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| POST / GET | `/api/v1/cards` | Créer (brouillon, quota) / lister (filtres `status`, `profileId`) |
+| GET / PUT | `/api/v1/cards/{id}` | Consulter / modifier la présentation (l'URL ne change jamais) |
+| PUT / DELETE | `/api/v1/cards/{id}/alias` | Définir / retirer l'alias `/c/{alias}` |
+| GET | `/api/v1/cards/alias-availability?alias=` | Disponibilité d'un alias |
+| POST | `/api/v1/cards/{id}/publish` · `/suspend` · `/reactivate` · `/archive` | Cycle de vie ([ADR 0005](docs/adr/0005-digital-cards.md)) |
+| POST | `/api/v1/cards/{id}/duplicate` · `/make-primary` | Dupliquer / carte principale |
+
+### Accès public (sans authentification)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/public/cards/{publicId}` | Carte active (404 sinon, réponse identique quel que soit le motif) |
+| GET | `/api/v1/public/cards/alias/{alias}` | Idem, par alias |
 
 ### Organisations et membres (`Authorization: Bearer <accessToken>`)
 

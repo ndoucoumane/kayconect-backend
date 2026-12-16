@@ -24,6 +24,8 @@ kayconect:
   storage:
     # Endpoint et identifiants fournis par le conteneur MinIO (TestcontainersConfiguration).
     create-bucket-if-missing: true
+  public:
+    base-url: https://kayconect.test
   frontend:
     base-url: https://app.kayconect.test
   auth:
