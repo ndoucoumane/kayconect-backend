@@ -2,6 +2,10 @@
 spring:
   flyway:
     clean-disabled: true
+  jpa:
+    properties:
+      hibernate:
+        generate_statistics: true
 
 management:
   endpoint:

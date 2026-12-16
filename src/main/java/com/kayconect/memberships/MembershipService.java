@@ -1,0 +1,56 @@
+package com.kayconect.memberships;
+
+import com.kayconect.authorization.OrganizationRole;
+import com.kayconect.authorization.OrganizationRoleProvider;
+import com.kayconect.memberships.domain.Membership;
+import com.kayconect.memberships.infrastructure.MembershipRepository;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * API publique du module Memberships pour les autres modules. Ces opérations ne contrôlent pas
+ * les droits : elles sont appelées par des services qui ont déjà vérifié le contexte.
+ */
+@Service
+@Transactional(readOnly = true)
+public class MembershipService implements OrganizationRoleProvider {
+
+    private final MembershipRepository membershipRepository;
+
+    MembershipService(MembershipRepository membershipRepository) {
+        this.membershipRepository = membershipRepository;
+    }
+
+    /**
+     * Enregistre le créateur d'une organisation comme propriétaire. Doit s'exécuter dans la
+     * transaction de création de l'organisation.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public MembershipView createOwnerMembership(UUID organizationId, UUID userId) {
+        Membership membership = new Membership(organizationId, userId, OrganizationRole.ORGANIZATION_OWNER);
+        return membershipRepository.save(membership).toView();
+    }
+
+    @Override
+    public Optional<OrganizationRole> findActiveRole(UUID organizationId, UUID userId) {
+        return membershipRepository
+                .findByOrganizationIdAndUserIdAndStatus(organizationId, userId, MembershipStatus.ACTIVE)
+                .map(Membership::getRole);
+    }
+
+    /**
+     * Appartenances actives d'un utilisateur, de la plus ancienne à la plus récente.
+     */
+    public Page<MembershipView> findActiveMembershipsOfUser(UUID userId, Pageable pageable) {
+        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("joinedAt", "id"));
+        return membershipRepository.findByUserIdAndStatus(userId, MembershipStatus.ACTIVE, sorted)
+                .map(Membership::toView);
+    }
+}

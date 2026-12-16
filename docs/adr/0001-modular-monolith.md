@@ -17,8 +17,13 @@ justifient pas la complexité opérationnelle des microservices.
   les sous-packages sont internes.
 - Les frontières sont vérifiées automatiquement par **Spring Modulith** (`ModularityTests`) :
   pas de cycle, pas d'accès aux internes d'un autre module.
-- Organisation interne d'un module : `api` (contrôleurs + DTO), `application` (services),
-  `domain` (entités, règles), `infrastructure` (repositories, adaptateurs).
+- Organisation d'un module :
+  - racine du package : **API publique** du module (services et types partagés avec les autres modules) ;
+  - `web` (contrôleurs + DTO), `application` (services internes), `domain` (entités, règles),
+    `infrastructure` (repositories, adaptateurs) : **internes** au module.
+- `common` est un module ouvert (noyau partagé : exceptions, audit, pagination, validations) et ne
+  dépend d'aucun module métier.
+- Les modules se référencent par identifiant (UUID), jamais par association JPA.
 - Schéma de base unique PostgreSQL, évolutions exclusivement via Flyway ; Hibernate en `validate`.
 
 ## Conséquences

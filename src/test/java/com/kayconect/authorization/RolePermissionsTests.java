@@ -1,0 +1,48 @@
+package com.kayconect.authorization;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.EnumSet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class RolePermissionsTests {
+
+    @Test
+    void ownerHasEveryPermission() {
+        assertThat(RolePermissions.permissionsOf(OrganizationRole.ORGANIZATION_OWNER))
+                .containsExactlyInAnyOrderElementsOf(EnumSet.allOf(Permission.class));
+    }
+
+    @Test
+    void adminManagesOrganizationAndMembersButNotOwners() {
+        assertThat(RolePermissions.permissionsOf(OrganizationRole.ORGANIZATION_ADMIN)).containsExactlyInAnyOrder(
+                Permission.ORGANIZATION_READ, Permission.ORGANIZATION_UPDATE,
+                Permission.MEMBER_READ, Permission.MEMBER_MANAGE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OrganizationRole.class, names = {"MANAGER", "MEMBER"})
+    void managerAndMemberCanOnlyRead(OrganizationRole role) {
+        assertThat(RolePermissions.permissionsOf(role))
+                .containsExactlyInAnyOrder(Permission.ORGANIZATION_READ, Permission.MEMBER_READ);
+    }
+
+    @Test
+    void viewerCanOnlyReadTheOrganization() {
+        assertThat(RolePermissions.permissionsOf(OrganizationRole.VIEWER)).containsExactly(Permission.ORGANIZATION_READ);
+    }
+
+    @ParameterizedTest
+    @EnumSource(OrganizationRole.class)
+    void onlyOwnerCanManageOwners(OrganizationRole role) {
+        assertThat(RolePermissions.grants(role, Permission.MEMBER_MANAGE_OWNERS))
+                .isEqualTo(role == OrganizationRole.ORGANIZATION_OWNER);
+    }
+
+    @Test
+    void missingRoleGrantsNothing() {
+        assertThat(RolePermissions.grants(null, Permission.ORGANIZATION_READ)).isFalse();
+    }
+}
