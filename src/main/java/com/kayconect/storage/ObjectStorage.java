@@ -13,6 +13,9 @@ public interface ObjectStorage {
 
     void delete(String key);
 
+    /** Contenu complet de l'objet ; réservé aux petits fichiers (ex. photo intégrée à une vCard). */
+    byte[] get(String key);
+
     /** URL de lecture temporaire de l'objet, valable pendant la durée configurée. */
     String presignedGetUrl(String key);
 }

@@ -59,6 +59,7 @@ public class CardDirectory {
 
     private CardReference toReference(DigitalCard card) {
         return new CardReference(card.getId(), card.getOwnerUserId(), card.getProfileId(), card.getPublicId(),
-                card.getAlias(), cardUrls.permanentUrl(card.getPublicId()), card.getStatus() == CardStatus.ARCHIVED);
+                card.getAlias(), cardUrls.permanentUrl(card.getPublicId()), cardUrls.aliasUrl(card.getAlias()),
+                card.getHeadline(), card.getStatus() == CardStatus.ARCHIVED);
     }
 }
