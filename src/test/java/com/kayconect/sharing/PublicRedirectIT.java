@@ -43,7 +43,7 @@ class PublicRedirectIT extends SharingTestSupport {
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().string("X-Robots-Tag", "noindex"));
 
-        Map<String, Object> scan = jdbcTemplate.queryForMap("select * from card_scans where card_id = ?::uuid",
+        Map<String, Object> scan = jdbcTemplate.queryForMap("select * from card_events where type = 'SCAN' and card_id = ?::uuid",
                 card.get("id").asText());
         assertThat(scan).containsEntry("source", "QR").containsEntry("device_type", "MOBILE")
                 .containsEntry("duplicate", false);
@@ -114,7 +114,7 @@ class PublicRedirectIT extends SharingTestSupport {
         visit(url, ip, IPHONE);
 
         List<Map<String, Object>> scans = jdbcTemplate.queryForList(
-                "select device_type, duplicate from card_scans where card_id = ?::uuid order by occurred_at",
+                "select device_type, duplicate from card_events where card_id = ?::uuid order by occurred_at",
                 card.get("id").asText());
         assertThat(scans).extracting(row -> row.get("device_type") + ":" + row.get("duplicate"))
                 .containsExactly("MOBILE:false", "MOBILE:true", "BOT:false", "MOBILE:false");
@@ -127,7 +127,7 @@ class PublicRedirectIT extends SharingTestSupport {
     }
 
     private List<String> sources(JsonNode card) {
-        return jdbcTemplate.queryForList("select source from card_scans where card_id = ?::uuid", String.class,
+        return jdbcTemplate.queryForList("select source from card_events where type = 'SCAN' and card_id = ?::uuid", String.class,
                 card.get("id").asText());
     }
 }

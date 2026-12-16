@@ -1,4 +1,4 @@
-package com.kayconect.sharing.application;
+package com.kayconect.analytics.application;
 
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
@@ -21,7 +21,7 @@ public class VisitorFingerprint {
 
     private final SecretKeySpec key;
 
-    VisitorFingerprint(SharingProperties properties) {
+    VisitorFingerprint(AnalyticsProperties properties) {
         this.key = new SecretKeySpec(properties.visitorHashSecret().getBytes(StandardCharsets.UTF_8), ALGORITHM);
     }
 

@@ -47,13 +47,13 @@ public class PublicCardPageService {
         PublicProfile profile = profileDirectory.findPublicProfile(card.profileId()).orElseThrow(PublicCardPageService::notFound);
         byte[] content = vCardGenerator.generate(profile, card.permanentUrl(),
                 profileDirectory.findPublicVCardPhoto(card.profileId()));
-        return new VCardFile(content, profile.slug() + ".vcf");
+        return new VCardFile(card, content, profile.slug() + ".vcf");
     }
 
     private PublicCardPage page(Optional<CardReference> candidate) {
         CardReference card = candidate.orElseThrow(PublicCardPageService::notFound);
         PublicProfile profile = profileDirectory.findPublicProfile(card.profileId()).orElseThrow(PublicCardPageService::notFound);
-        return new PublicCardPage(card.publicId(), card.permanentUrl(), card.alias(), card.aliasUrl(), card.headline(),
+        return new PublicCardPage(card, card.publicId(), card.permanentUrl(), card.alias(), card.aliasUrl(), card.headline(),
                 profile, ContactActions.of(profile, card.publicId(), card.permanentUrl()),
                 designDirectory.resolveForCard(card),
                 card.organizationOwned()

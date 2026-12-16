@@ -1,6 +1,6 @@
-package com.kayconect.sharing.web;
+package com.kayconect.analytics.web;
 
-import com.kayconect.sharing.application.ScanStatistics;
+import com.kayconect.analytics.application.ScanStatistics;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;

@@ -21,6 +21,7 @@ public record CardReference(
         String alias,
         String permanentUrl,
         String aliasUrl,
+        String label,
         String headline,
         boolean archived) {
 

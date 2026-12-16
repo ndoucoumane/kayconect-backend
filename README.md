@@ -50,7 +50,8 @@ En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAY
 `KAYCONECT_FRONTEND_BASE_URL`, `KAYCONECT_STORAGE_ENDPOINT`, `KAYCONECT_STORAGE_ACCESS_KEY` et
 `KAYCONECT_STORAGE_SECRET_KEY` (le bucket doit exister en production) et
 `KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`) et
-`KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères). Le reverse proxy doit router `/p/*` et `/c/*`
+`KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `KAYCONECT_ANALYTICS_COUNTRY_HEADER`
+(en-tête de pays du CDN, `CF-IPCountry` par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
 vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
 Variables d'environnement (toutes préfixées `KAYCONECT_`) : voir [.env.example](.env.example).
@@ -73,7 +74,8 @@ src/main/java/com/kayconect/
 ├── mailing/              # port d'envoi d'emails transactionnels (SMTP)
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
-├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c, scans et statistiques
+├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c
+├── analytics/            # événements (scans, vues, clics, vCard, partages), agrégats, indicateurs
 ├── publicpage/           # page publique filtrée, liens d'action, vCard
 ├── design/               # Design Studio : modèles versionnés, personnalisation des cartes
 ├── contacts/             # contacts et prospects, suivi, export, formulaire public
@@ -95,7 +97,8 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
 `organizations → memberships, authorization, common` · `authentication → identity, common` ·
 `storage → common` · `profiles → authorization, storage, common` ·
-`cards → profiles, authorization, common` · `sharing → cards, authorization, common` ·
+`cards → profiles, organizations, authorization, common` · `sharing → cards, analytics, common` ·
+`analytics → cards, authorization, identity, common` ·
 `publicpage → cards, profiles, design, organizations, common` · `design → cards, authorization, common`.
 `contacts → cards, memberships, authorization, identity, mailing, common`.
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
@@ -157,6 +160,8 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET / PUT | `/api/v1/cards/{id}/qr-code` | Contenu encodé et rendu / régénérer le rendu (couleurs, correction, marge) |
 | GET | `/api/v1/cards/{id}/qr-code.png?size=` · `.svg` | Télécharger (PNG 256–2048 px, SVG vectoriel) |
 | GET | `/api/v1/cards/{id}/scan-stats?from=&to=` | Scans par jour et par source (robots et doublons exclus) |
+| GET | `/api/v1/cards/{id}/analytics?from=&to=&granularity=DAY\|MONTH` | Scans, vues, clics, vCard, partages, taux de clic, pays ([ADR 0011](docs/adr/0011-analytics.md)) |
+| GET | `/api/v1/organizations/{id}/analytics?from=&to=` | Totaux, classement par carte et par collaborateur (`ANALYTICS_READ`) |
 
 ### Design Studio (`Authorization: Bearer <accessToken>`)
 
@@ -188,6 +193,7 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |
 | GET | `/api/v1/public/cards/{publicId}` | Page publique : profil (champs publics uniquement), actions (appel, WhatsApp, email, vCard, partage) et design effectif ; 404 identique si indisponible ([ADR 0007](docs/adr/0007-public-page-and-vcard.md)) |
 | GET | `/api/v1/public/cards/alias/{alias}` | Idem, par alias |
+| POST | `/api/v1/public/cards/{publicId}/events` | Action du visiteur : `PHONE_CLICK`, `WHATSAPP_CLICK`, `EMAIL_CLICK`, `WEBSITE_CLICK`, `SHARE` |
 | POST | `/api/v1/public/cards/{publicId}/contact-requests` | Laisser ses coordonnées (consentement obligatoire, 5 envois/heure/IP) |
 | GET | `/api/v1/public/cards/{publicId}/vcard` | Fiche contact `.vcf` (vCard 3.0, photo intégrée si JPEG/PNG ≤ 1 Mo) |
 

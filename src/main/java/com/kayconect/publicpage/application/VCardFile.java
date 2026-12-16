@@ -1,4 +1,9 @@
 package com.kayconect.publicpage.application;
 
-public record VCardFile(byte[] content, String filename) {
+import com.kayconect.cards.CardReference;
+
+/**
+ * @param card carte (usage interne : mesure d'audience)
+ */
+public record VCardFile(CardReference card, byte[] content, String filename) {
 }

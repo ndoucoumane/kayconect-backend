@@ -24,7 +24,7 @@ kayconect:
   storage:
     # Endpoint et identifiants fournis par le conteneur MinIO (TestcontainersConfiguration).
     create-bucket-if-missing: true
-  sharing:
+  analytics:
     visitor-hash-secret: test-only-visitor-hash-secret-not-for-production-01
   public:
     base-url: https://kayconect.test

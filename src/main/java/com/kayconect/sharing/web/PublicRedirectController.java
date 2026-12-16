@@ -1,8 +1,10 @@
 package com.kayconect.sharing.web;
 
+import com.kayconect.analytics.CardEventRecorder;
+import com.kayconect.analytics.EventSource;
+import com.kayconect.analytics.EventType;
 import com.kayconect.cards.CardDirectory;
 import com.kayconect.cards.CardReference;
-import com.kayconect.sharing.application.ScanRecorder;
 import com.kayconect.sharing.domain.ScanSource;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -12,8 +14,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -33,18 +33,16 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Accès public")
 public class PublicRedirectController {
 
-    private static final Logger log = LoggerFactory.getLogger(PublicRedirectController.class);
-
     private final CardDirectory cardDirectory;
-    private final ScanRecorder scanRecorder;
+    private final CardEventRecorder eventRecorder;
     private final String frontendBaseUrl;
 
     PublicRedirectController(
             CardDirectory cardDirectory,
-            ScanRecorder scanRecorder,
+            CardEventRecorder eventRecorder,
             @Value("${kayconect.frontend.base-url}") String frontendBaseUrl) {
         this.cardDirectory = cardDirectory;
-        this.scanRecorder = scanRecorder;
+        this.eventRecorder = eventRecorder;
         this.frontendBaseUrl = frontendBaseUrl.endsWith("/")
                 ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
                 : frontendBaseUrl;
@@ -70,7 +68,7 @@ public class PublicRedirectController {
 
     private ResponseEntity<Void> redirect(Optional<CardReference> card, ScanSource source, HttpServletRequest request) {
         String target = card.map(visible -> {
-            record(visible, source, request);
+            eventRecorder.recordServerEvent(visible, EventType.SCAN, EventSource.valueOf(source.name()), request);
             return frontendBaseUrl + "/cards/" + visible.publicId();
         }).orElse(frontendBaseUrl + "/cards/unavailable");
         return ResponseEntity.status(HttpStatus.FOUND)
@@ -79,14 +77,5 @@ public class PublicRedirectController {
                 .header("X-Robots-Tag", "noindex")
                 .header("Referrer-Policy", "no-referrer")
                 .build();
-    }
-
-    /** Un échec d'enregistrement ne doit jamais empêcher le visiteur d'accéder à la carte. */
-    private void record(CardReference card, ScanSource source, HttpServletRequest request) {
-        try {
-            scanRecorder.record(card, source, request.getHeader(HttpHeaders.USER_AGENT), request.getRemoteAddr());
-        } catch (RuntimeException ex) {
-            log.error("Could not record scan for card {}", card.id(), ex);
-        }
     }
 }
