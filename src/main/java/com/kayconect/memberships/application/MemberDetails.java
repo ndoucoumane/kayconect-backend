@@ -2,10 +2,13 @@ package com.kayconect.memberships.application;
 
 import com.kayconect.authorization.OrganizationRole;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Membre d'une organisation, enrichi des informations publiques de l'utilisateur.
+ * Membre d'une organisation, enrichi des informations publiques de l'utilisateur et de ses unités.
+ *
+ * @param units département (au plus un) et équipes
  */
 public record MemberDetails(
         UUID membershipId,
@@ -14,5 +17,6 @@ public record MemberDetails(
         String firstName,
         String lastName,
         OrganizationRole role,
-        Instant joinedAt) {
+        Instant joinedAt,
+        List<UnitView> units) {
 }

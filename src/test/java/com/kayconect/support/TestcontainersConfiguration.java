@@ -49,6 +49,12 @@ public class TestcontainersConfiguration {
 
     @Bean
     @Primary
+    CapturingMailer capturingMailer() {
+        return new CapturingMailer();
+    }
+
+    @Bean
+    @Primary
     CapturingAccountEmailSender capturingAccountEmailSender() {
         return new CapturingAccountEmailSender();
     }

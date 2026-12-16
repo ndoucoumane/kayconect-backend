@@ -1,13 +1,14 @@
 package com.kayconect.design;
 
+import com.kayconect.cards.CardReference;
 import com.kayconect.design.application.CardDesignService;
 import com.kayconect.design.application.CardDesignView;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * API publique du module Design : design effectif d'une carte (modèle par défaut si aucun choisi).
+ * API publique du module Design : design effectif d'une carte (design de l'organisation pour une
+ * carte d'entreprise, sinon celui de la carte, sinon le modèle par défaut).
  * Aucun contrôle de droits : l'appelant a déjà établi que la carte peut être affichée.
  */
 @Service
@@ -20,8 +21,8 @@ public class DesignDirectory {
         this.cardDesignService = cardDesignService;
     }
 
-    public ResolvedDesign resolveForCard(UUID cardId) {
-        CardDesignView view = cardDesignService.resolve(cardId);
+    public ResolvedDesign resolveForCard(CardReference card) {
+        CardDesignView view = cardDesignService.resolve(card);
         return new ResolvedDesign(view.template().getKey(), view.pinnedVersion(), view.effective());
     }
 }

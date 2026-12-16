@@ -45,7 +45,7 @@ public class ProfileContentService {
      * Remplace la liste des réseaux sociaux ; l'ordre de la liste devient l'ordre d'affichage.
      */
     public List<SocialLink> replaceSocialLinks(UUID profileId, List<SocialLinkInput> inputs) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         if (inputs.size() > MAX_SOCIAL_LINKS) {
             throw new BusinessRuleException("TOO_MANY_SOCIAL_LINKS",
                     "Un profil peut contenir au plus " + MAX_SOCIAL_LINKS + " réseaux sociaux.");
@@ -69,7 +69,7 @@ public class ProfileContentService {
     }
 
     public ProfileLink addLink(UUID profileId, ProfileLinkInput input) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         long count = linkRepository.countByProfileId(profile.getId());
         if (count >= MAX_LINKS) {
             throw new BusinessRuleException("TOO_MANY_LINKS", "Un profil peut contenir au plus " + MAX_LINKS + " liens.");
@@ -90,7 +90,7 @@ public class ProfileContentService {
     }
 
     private ProfileLink findLink(UUID profileId, UUID linkId) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         return linkRepository.findByIdAndProfileId(linkId, profile.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("LINK_NOT_FOUND", "Lien introuvable."));
     }

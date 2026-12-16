@@ -1,10 +1,8 @@
 package com.kayconect.sharing.application;
 
-import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.cards.CardDirectory;
 import com.kayconect.cards.CardReference;
 import com.kayconect.common.exception.BusinessRuleException;
-import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.common.persistence.DatabaseClock;
 import com.kayconect.sharing.domain.CardQrCode;
 import com.kayconect.sharing.domain.ScanSource;
@@ -26,17 +24,14 @@ public class QrCodeService {
 
     private final CardQrCodeRepository qrCodeRepository;
     private final CardDirectory cardDirectory;
-    private final AuthorizationService authorizationService;
     private final QrCodeRenderer renderer;
 
     QrCodeService(
             CardQrCodeRepository qrCodeRepository,
             CardDirectory cardDirectory,
-            AuthorizationService authorizationService,
             QrCodeRenderer renderer) {
         this.qrCodeRepository = qrCodeRepository;
         this.cardDirectory = cardDirectory;
-        this.authorizationService = authorizationService;
         this.renderer = renderer;
     }
 
@@ -77,10 +72,9 @@ public class QrCodeService {
         return qrCodeRepository.findByCardId(card.id()).orElseGet(() -> new CardQrCode(card.id()));
     }
 
+    /** Carte personnelle de l'utilisateur, ou carte d'entreprise qu'il administre. */
     private CardReference requireOwnedCard(UUID cardId) {
-        UUID userId = authorizationService.personalContext().userId();
-        return cardDirectory.findOwned(cardId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("CARD_NOT_FOUND", "Carte introuvable."));
+        return cardDirectory.requireManageable(cardId);
     }
 
     /** Une carte archivée ne doit plus être imprimée : son URL ne sera plus jamais active. */

@@ -18,7 +18,7 @@ public record OrganizationSummaryResponse(
                 view.organization().getId(),
                 view.organization().getName(),
                 view.organization().getSlug(),
-                view.organization().getLogoUrl(),
+                view.logoUrl(),
                 view.organization().getStatus(),
                 view.myRole());
     }

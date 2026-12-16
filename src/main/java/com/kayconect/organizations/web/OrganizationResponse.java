@@ -43,7 +43,7 @@ public record OrganizationResponse(
                 organization.getAddressLine(),
                 organization.getCity(),
                 organization.getCountryCode(),
-                organization.getLogoUrl(),
+                view.logoUrl(),
                 organization.getBrandColor(),
                 OrganizationSettingsPayload.from(organization.getSettings()),
                 organization.getStatus(),

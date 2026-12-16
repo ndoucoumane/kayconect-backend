@@ -57,8 +57,8 @@ class LastOwnerConcurrencyIT extends ApiIntegrationTest {
         }
 
         assertThat(statuses).containsExactlyInAnyOrder(200, 409);
-        assertThat(membershipRepository.findByOrganizationIdAndStatusAndRole(organizationId, MembershipStatus.ACTIVE,
-                OrganizationRole.ORGANIZATION_OWNER, Pageable.unpaged()).getTotalElements()).isEqualTo(1);
+        assertThat(membershipRepository.searchActive(organizationId, OrganizationRole.ORGANIZATION_OWNER, null,
+                Pageable.unpaged()).getTotalElements()).isEqualTo(1);
     }
 
     private Callable<Integer> demote(CountDownLatch start, UserSummary actor, UUID organizationId, UUID membershipId) {

@@ -41,16 +41,19 @@ public class CardService {
     private final ProfileDirectory profileDirectory;
     private final AuthorizationService authorizationService;
     private final CardQuotaPolicy quotaPolicy;
+    private final CardAccess cardAccess;
 
     CardService(
             CardRepository cardRepository,
             ProfileDirectory profileDirectory,
             AuthorizationService authorizationService,
-            CardQuotaPolicy quotaPolicy) {
+            CardQuotaPolicy quotaPolicy,
+            CardAccess cardAccess) {
         this.cardRepository = cardRepository;
         this.profileDirectory = profileDirectory;
         this.authorizationService = authorizationService;
         this.quotaPolicy = quotaPolicy;
+        this.cardAccess = cardAccess;
     }
 
     /**
@@ -92,7 +95,7 @@ public class CardService {
         DigitalCard card = requireOwnedCard(cardId);
         card.requireNotArchived();
         if (!profileId.equals(card.getProfileId())) {
-            ProfileReference profile = requireOwnedProfile(profileId, card.getOwnerUserId());
+            ProfileReference profile = requireCompatibleProfile(card, profileId);
             if (card.getStatus() == CardStatus.ACTIVE && !profile.active()) {
                 throw profileInactive();
             }
@@ -168,9 +171,11 @@ public class CardService {
     @Transactional
     public DigitalCard duplicate(UUID cardId) {
         DigitalCard source = requireOwnedCard(cardId);
-        requireOwnedProfile(source.getProfileId(), source.getOwnerUserId());
-        cardRepository.lockOwner(source.getOwnerUserId());
-        requireQuota(source.getOwnerUserId());
+        requireCompatibleProfile(source, source.getProfileId());
+        if (!source.isOrganizationOwned()) {
+            cardRepository.lockOwner(source.getOwnerUserId());
+            requireQuota(source.getOwnerUserId());
+        }
         return cardRepository.saveAndFlush(source.duplicate(uniquePublicId(), copyLabel(source.getLabel())));
     }
 
@@ -184,6 +189,9 @@ public class CardService {
         cardRepository.lockOwner(context.userId());
         DigitalCard card = requireOwnedCard(cardId);
         card.requireNotArchived();
+        if (card.isOrganizationOwned()) {
+            card.markPrimary(true);
+        }
         if (card.isPrimary()) {
             return card;
         }
@@ -195,20 +203,31 @@ public class CardService {
         return cardRepository.saveAndFlush(card);
     }
 
+    /** Carte gérable par l'utilisateur courant : la sienne, ou une carte d'entreprise qu'il administre. */
     private DigitalCard requireOwnedCard(UUID cardId) {
-        TenantContext context = authorizationService.personalContext();
-        return cardRepository.findByIdAndOwnerUserId(cardId, context.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("CARD_NOT_FOUND", "Carte introuvable."));
+        return cardAccess.requireManageable(cardId);
+    }
+
+    /**
+     * Profil utilisable par la carte : un profil personnel du même propriétaire, ou un profil
+     * d'entreprise de la même organisation.
+     */
+    ProfileReference requireCompatibleProfile(DigitalCard card, UUID profileId) {
+        return profileDirectory.find(profileId)
+                .filter(profile -> card.isOrganizationOwned()
+                        ? profile.organizationOwned() && card.getOwnerOrganizationId().equals(profile.organizationId())
+                        : card.getOwnerUserId().equals(profile.ownerUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("PROFILE_NOT_FOUND", "Profil introuvable."));
     }
 
     private ProfileReference requireOwnedProfile(UUID profileId, UUID userId) {
         return profileDirectory.find(profileId)
-                .filter(profile -> profile.ownerUserId().equals(userId))
+                .filter(profile -> userId.equals(profile.ownerUserId()))
                 .orElseThrow(() -> new ResourceNotFoundException("PROFILE_NOT_FOUND", "Profil introuvable."));
     }
 
     private void requireActiveProfile(DigitalCard card) {
-        if (!requireOwnedProfile(card.getProfileId(), card.getOwnerUserId()).active()) {
+        if (!requireCompatibleProfile(card, card.getProfileId()).active()) {
             throw profileInactive();
         }
     }
@@ -221,7 +240,7 @@ public class CardService {
         }
     }
 
-    private String reserveAlias(String alias) {
+    String reserveAlias(String alias) {
         PublicSlugs.check(alias).ifPresent(problem -> {
             throw problem == PublicSlugs.Problem.RESERVED
                     ? new BusinessRuleException("ALIAS_RESERVED", "Cet alias est réservé.")
@@ -233,7 +252,7 @@ public class CardService {
         return alias;
     }
 
-    private String uniquePublicId() {
+    String uniquePublicId() {
         for (int attempt = 0; attempt < MAX_PUBLIC_ID_ATTEMPTS; attempt++) {
             String candidate = PublicIds.generate();
             if (!cardRepository.existsByPublicId(candidate)) {

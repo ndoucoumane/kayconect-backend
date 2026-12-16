@@ -2,6 +2,7 @@ package com.kayconect.profiles.infrastructure;
 
 import com.kayconect.profiles.domain.ProfessionalProfile;
 import com.kayconect.profiles.domain.ProfileStatus;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -23,6 +24,8 @@ public interface ProfileRepository extends JpaRepository<ProfessionalProfile, UU
     Page<ProfessionalProfile> findByOrganizationId(UUID organizationId, Pageable pageable);
 
     long countByOwnerUserId(UUID ownerUserId);
+
+    List<ProfessionalProfile> findByOwnerUserIdAndOrganizationId(UUID ownerUserId, UUID organizationId);
 
     boolean existsBySlug(String slug);
 

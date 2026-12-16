@@ -2,7 +2,7 @@ package com.kayconect.authentication;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kayconect.authentication.application.SecureTokens;
+import com.kayconect.common.security.SecureTokens;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

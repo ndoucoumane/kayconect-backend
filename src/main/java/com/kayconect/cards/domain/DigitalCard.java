@@ -19,8 +19,17 @@ import java.util.UUID;
 @Table(name = "digital_cards")
 public class DigitalCard extends AuditableEntity {
 
-    @Column(name = "owner_user_id", nullable = false, updatable = false)
+    /** Propriétaire individuel ; {@code null} pour une carte d'entreprise. */
+    @Column(name = "owner_user_id", updatable = false)
     private UUID ownerUserId;
+
+    /** Organisation propriétaire d'une carte d'entreprise ; {@code null} pour une carte personnelle. */
+    @Column(name = "owner_organization_id", updatable = false)
+    private UUID ownerOrganizationId;
+
+    /** Collaborateur à qui la carte d'entreprise est attribuée, ou {@code null}. */
+    @Column(name = "holder_user_id")
+    private UUID holderUserId;
 
     @Column(name = "profile_id", nullable = false)
     private UUID profileId;
@@ -58,14 +67,56 @@ public class DigitalCard extends AuditableEntity {
 
     public DigitalCard(UUID ownerUserId, UUID profileId, String publicId, String label, String headline) {
         this.ownerUserId = Objects.requireNonNull(ownerUserId, "ownerUserId");
+        init(profileId, publicId, label, headline);
+    }
+
+    private DigitalCard(UUID ownerOrganizationId, UUID profileId, String publicId, String label, String headline,
+            boolean organizationOwned) {
+        this.ownerOrganizationId = Objects.requireNonNull(ownerOrganizationId, "ownerOrganizationId");
+        init(profileId, publicId, label, headline);
+    }
+
+    /** Carte d'entreprise : propriété de l'organisation, attribuable à un collaborateur. */
+    public static DigitalCard ofOrganization(UUID organizationId, UUID profileId, String publicId, String label,
+            String headline) {
+        return new DigitalCard(organizationId, profileId, publicId, label, headline, true);
+    }
+
+    private void init(UUID profileId, String publicId, String label, String headline) {
         this.publicId = Objects.requireNonNull(publicId, "publicId");
         this.status = CardStatus.DRAFT;
         updatePresentation(profileId, label, headline);
     }
 
-    /** Copie la présentation dans une nouvelle carte en brouillon, avec un nouvel identifiant public. */
+    /**
+     * Copie la présentation dans une nouvelle carte en brouillon, avec un nouvel identifiant public et
+     * le même propriétaire (sans titulaire pour une carte d'entreprise).
+     */
     public DigitalCard duplicate(String newPublicId, String newLabel) {
-        return new DigitalCard(ownerUserId, profileId, newPublicId, newLabel, headline);
+        return isOrganizationOwned()
+                ? ofOrganization(ownerOrganizationId, profileId, newPublicId, newLabel, headline)
+                : new DigitalCard(ownerUserId, profileId, newPublicId, newLabel, headline);
+    }
+
+    /** Attribue la carte d'entreprise à un collaborateur (réaffectation possible). */
+    public void assignHolder(UUID userId) {
+        requireOrganizationOwned();
+        requireNotArchived();
+        this.holderUserId = Objects.requireNonNull(userId, "userId");
+    }
+
+    public void releaseHolder() {
+        this.holderUserId = null;
+    }
+
+    public boolean isOrganizationOwned() {
+        return ownerOrganizationId != null;
+    }
+
+    private void requireOrganizationOwned() {
+        if (!isOrganizationOwned()) {
+            throw new BusinessRuleException("PERSONAL_CARD", "Seule une carte d'entreprise peut être attribuée.");
+        }
     }
 
     public void updatePresentation(UUID profileId, String label, String headline) {
@@ -110,6 +161,10 @@ public class DigitalCard extends AuditableEntity {
     public void markPrimary(boolean primary) {
         if (primary) {
             requireNotArchived();
+            if (isOrganizationOwned()) {
+                throw new BusinessRuleException("ORGANIZATION_CARD_NOT_PRIMARY",
+                        "Une carte d'entreprise ne peut pas être la carte principale d'un utilisateur.");
+            }
         }
         this.primary = primary;
     }
@@ -137,6 +192,14 @@ public class DigitalCard extends AuditableEntity {
 
     public UUID getOwnerUserId() {
         return ownerUserId;
+    }
+
+    public UUID getOwnerOrganizationId() {
+        return ownerOrganizationId;
+    }
+
+    public UUID getHolderUserId() {
+        return holderUserId;
     }
 
     public UUID getProfileId() {

@@ -1,0 +1,242 @@
+package com.kayconect.memberships.application;
+
+import com.kayconect.authorization.AuthorizationService;
+import com.kayconect.authorization.OrganizationRole;
+import com.kayconect.authorization.Permission;
+import com.kayconect.authorization.TenantContext;
+import com.kayconect.common.exception.BusinessRuleException;
+import com.kayconect.common.exception.ConflictException;
+import com.kayconect.common.exception.ResourceNotFoundException;
+import com.kayconect.common.security.SecureTokens;
+import com.kayconect.identity.UserService;
+import com.kayconect.identity.UserSummary;
+import com.kayconect.memberships.MembershipStatus;
+import com.kayconect.memberships.OrganizationNameProvider;
+import com.kayconect.memberships.domain.Invitation;
+import com.kayconect.memberships.domain.InvitationStatus;
+import com.kayconect.memberships.domain.Membership;
+import com.kayconect.memberships.infrastructure.InvitationRepository;
+import com.kayconect.memberships.infrastructure.MembershipRepository;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Invitations : seul moyen de rejoindre une organisation (consentement du collaborateur).
+ *
+ * <p>Règles : inviter exige {@link Permission#INVITATION_MANAGE}, et inviter un propriétaire
+ * {@link Permission#MEMBER_MANAGE_OWNERS} ; une seule invitation en attente par adresse ;
+ * l'acceptation exige un compte actif (email vérifié) dont l'adresse est celle de l'invitation.
+ * Pour toute autre personne, l'invitation est introuvable.
+ */
+@Service
+@Transactional(readOnly = true)
+public class InvitationService {
+
+    private final InvitationRepository invitationRepository;
+    private final MembershipRepository membershipRepository;
+    private final AuthorizationService authorizationService;
+    private final UserService userService;
+    private final OrganizationNameProvider organizationNames;
+    private final ApplicationEventPublisher eventPublisher;
+    private final InvitationProperties properties;
+    private final Clock clock;
+    private final String frontendBaseUrl;
+
+    InvitationService(
+            InvitationRepository invitationRepository,
+            MembershipRepository membershipRepository,
+            AuthorizationService authorizationService,
+            UserService userService,
+            OrganizationNameProvider organizationNames,
+            ApplicationEventPublisher eventPublisher,
+            InvitationProperties properties,
+            Clock clock,
+            @Value("${kayconect.frontend.base-url}") String frontendBaseUrl) {
+        this.invitationRepository = invitationRepository;
+        this.membershipRepository = membershipRepository;
+        this.authorizationService = authorizationService;
+        this.userService = userService;
+        this.organizationNames = organizationNames;
+        this.eventPublisher = eventPublisher;
+        this.properties = properties;
+        this.clock = clock;
+        this.frontendBaseUrl = frontendBaseUrl.endsWith("/")
+                ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
+                : frontendBaseUrl;
+    }
+
+    @Transactional
+    public InvitationView invite(UUID organizationId, String email, OrganizationRole role) {
+        TenantContext context = authorizationService.requirePermission(organizationId, Permission.INVITATION_MANAGE);
+        if (role == OrganizationRole.ORGANIZATION_OWNER) {
+            authorizationService.requirePermission(context, Permission.MEMBER_MANAGE_OWNERS);
+        }
+        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+        userService.findByEmail(normalizedEmail)
+                .filter(user -> membershipRepository.existsByOrganizationIdAndUserIdAndStatus(
+                        organizationId, user.id(), MembershipStatus.ACTIVE))
+                .ifPresent(user -> {
+                    throw new ConflictException("ALREADY_MEMBER", "Cette personne est déjà membre de l'organisation.");
+                });
+
+        Instant now = now();
+        invitationRepository.findByOrganizationIdAndEmailAndStatus(organizationId, normalizedEmail, InvitationStatus.PENDING)
+                .ifPresent(existing -> {
+                    if (existing.statusAt(now) == InvitationStatus.PENDING) {
+                        throw new ConflictException("INVITATION_ALREADY_PENDING",
+                                "Une invitation est déjà en attente pour cette adresse : renvoyez-la si nécessaire.");
+                    }
+                    existing.revoke(now);
+                    invitationRepository.saveAndFlush(existing);
+                });
+
+        String token = SecureTokens.generate();
+        Invitation invitation = invitationRepository.saveAndFlush(new Invitation(organizationId, normalizedEmail, role,
+                SecureTokens.hash(token), now.plus(properties.ttl()), context.userId(), now));
+        sendMail(invitation, token, context.userId());
+        return views(List.of(invitation), null).get(0);
+    }
+
+    public Page<InvitationView> list(UUID organizationId, InvitationStatus status, Pageable pageable) {
+        authorizationService.requirePermission(organizationId, Permission.INVITATION_MANAGE);
+        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.DESC, "createdAt"));
+        InvitationStatus stored = status == InvitationStatus.EXPIRED ? InvitationStatus.PENDING : status;
+        Page<Invitation> invitations = invitationRepository.search(organizationId, stored, sorted);
+        List<InvitationView> views = views(invitations.getContent(), null);
+        return new PageImpl<>(views, sorted, invitations.getTotalElements());
+    }
+
+    /** Nouveau lien (l'ancien devient invalide) et nouvelle échéance ; limité à un envoi par minute. */
+    @Transactional
+    public InvitationView resend(UUID organizationId, UUID invitationId) {
+        TenantContext context = authorizationService.requirePermission(organizationId, Permission.INVITATION_MANAGE);
+        Invitation invitation = findInOrganization(organizationId, invitationId);
+        Instant now = now();
+        if (invitation.getLastSentAt().plus(properties.resendCooldown()).isAfter(now)) {
+            throw new BusinessRuleException("INVITATION_RECENTLY_SENT", "Cette invitation vient d'être envoyée.");
+        }
+        String token = SecureTokens.generate();
+        invitation.renew(SecureTokens.hash(token), now.plus(properties.ttl()), now);
+        invitationRepository.saveAndFlush(invitation);
+        sendMail(invitation, token, context.userId());
+        return views(List.of(invitation), null).get(0);
+    }
+
+    @Transactional
+    public InvitationView revoke(UUID organizationId, UUID invitationId) {
+        authorizationService.requirePermission(organizationId, Permission.INVITATION_MANAGE);
+        Invitation invitation = findInOrganization(organizationId, invitationId);
+        invitation.revoke(now());
+        return views(List.of(invitationRepository.saveAndFlush(invitation)), null).get(0);
+    }
+
+    /** Invitations en attente adressées à l'utilisateur courant. */
+    public List<InvitationView> myInvitations() {
+        UserSummary user = currentUser();
+        return views(invitationRepository.findByEmailAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
+                user.email(), InvitationStatus.PENDING, now()), user);
+    }
+
+    /** Résout le lien reçu par email ; introuvable s'il n'est pas destiné à l'utilisateur courant. */
+    public InvitationView resolve(String token) {
+        UserSummary user = currentUser();
+        Invitation invitation = invitationRepository.findByTokenHash(SecureTokens.hash(token))
+                .filter(candidate -> candidate.getEmail().equals(user.email()))
+                .orElseThrow(InvitationService::notFound);
+        return views(List.of(invitation), user).get(0);
+    }
+
+    @Transactional
+    public InvitationView accept(UUID invitationId) {
+        UserSummary user = currentUser();
+        Invitation invitation = addressedTo(invitationId, user);
+        Instant now = now();
+        if (invitation.statusAt(now) == InvitationStatus.PENDING
+                && membershipRepository.existsByOrganizationIdAndUserIdAndStatus(
+                        invitation.getOrganizationId(), user.id(), MembershipStatus.ACTIVE)) {
+            throw new ConflictException("MEMBERSHIP_ALREADY_EXISTS", "Vous êtes déjà membre de cette organisation.");
+        }
+        invitation.accept(user.id(), now);
+        membershipRepository.saveAndFlush(new Membership(invitation.getOrganizationId(), user.id(), invitation.getRole()));
+        return views(List.of(invitationRepository.saveAndFlush(invitation)), user).get(0);
+    }
+
+    @Transactional
+    public InvitationView decline(UUID invitationId) {
+        UserSummary user = currentUser();
+        Invitation invitation = addressedTo(invitationId, user);
+        invitation.decline(now());
+        return views(List.of(invitationRepository.saveAndFlush(invitation)), user).get(0);
+    }
+
+    private Invitation addressedTo(UUID invitationId, UserSummary user) {
+        return invitationRepository.findById(invitationId)
+                .filter(invitation -> invitation.getEmail().equals(user.email()))
+                .orElseThrow(InvitationService::notFound);
+    }
+
+    private Invitation findInOrganization(UUID organizationId, UUID invitationId) {
+        return invitationRepository.findByIdAndOrganizationId(invitationId, organizationId)
+                .orElseThrow(InvitationService::notFound);
+    }
+
+    /** L'acceptation exige un compte actif, donc une adresse email vérifiée. */
+    private UserSummary currentUser() {
+        return userService.getUser(authorizationService.personalContext().userId());
+    }
+
+    private void sendMail(Invitation invitation, String token, UUID inviterId) {
+        UserSummary inviter = userService.getUser(inviterId);
+        eventPublisher.publishEvent(new InvitationMail(invitation.getEmail(),
+                organizationNames.nameOf(invitation.getOrganizationId()),
+                inviter.firstName() + " " + inviter.lastName(),
+                invitation.getRole(),
+                frontendBaseUrl + "/invitations/accept?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8),
+                invitation.getExpiresAt()));
+    }
+
+    /** Vues d'invitations : inviteurs et noms d'organisations chargés en deux requêtes au total. */
+    private List<InvitationView> views(List<Invitation> invitations, UserSummary currentUser) {
+        Map<UUID, UserSummary> inviters = userService.findAllByIds(
+                        invitations.stream().map(Invitation::getInvitedBy).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(UserSummary::id, Function.identity()));
+        Map<UUID, String> organizations = invitations.isEmpty()
+                ? Map.of()
+                : organizationNames.namesOf(invitations.stream().map(Invitation::getOrganizationId).collect(Collectors.toSet()));
+        Instant now = now();
+        return invitations.stream().map(invitation -> {
+            UserSummary inviter = inviters.get(invitation.getInvitedBy());
+            return new InvitationView(invitation.getId(), invitation.getOrganizationId(),
+                    organizations.get(invitation.getOrganizationId()), invitation.getEmail(), invitation.getRole(),
+                    invitation.statusAt(now), invitation.getExpiresAt(), inviter.firstName() + " " + inviter.lastName(),
+                    invitation.getCreatedAt(), invitation.getRespondedAt(),
+                    currentUser != null && currentUser.email().equals(invitation.getEmail()));
+        }).toList();
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private static ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation introuvable.");
+    }
+}

@@ -62,7 +62,7 @@ public class ProfileMediaService {
     }
 
     public MediaView replacePhoto(UUID profileId, byte[] content) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         FileType type = validate(content, PHOTO_TYPES, properties.maxPhotoSize().toBytes());
 
         ProfileMedia photo = store(profile, MediaKind.PHOTO, type, content, null, null, Visibility.PUBLIC, null);
@@ -76,7 +76,7 @@ public class ProfileMediaService {
     }
 
     public void deletePhoto(UUID profileId) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         UUID photoId = profile.getPhotoMediaId();
         if (photoId == null) {
             throw new ResourceNotFoundException("PHOTO_NOT_FOUND", "Ce profil n'a pas de photo.");
@@ -88,7 +88,7 @@ public class ProfileMediaService {
 
     public MediaView addDocument(UUID profileId, byte[] content, String originalFilename, String title,
             Visibility visibility) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         if (mediaRepository.countByProfileIdAndKindAndStatus(profile.getId(), MediaKind.DOCUMENT, MediaStatus.ACTIVE)
                 >= properties.maxDocuments()) {
             throw new BusinessRuleException("TOO_MANY_DOCUMENTS",
@@ -113,7 +113,7 @@ public class ProfileMediaService {
     }
 
     private ProfileMedia findDocument(UUID profileId, UUID documentId) {
-        ProfessionalProfile profile = profileAccess.requireOwned(profileId);
+        ProfessionalProfile profile = profileAccess.requireManageable(profileId);
         return mediaRepository
                 .findByIdAndProfileIdAndKindAndStatus(documentId, profile.getId(), MediaKind.DOCUMENT, MediaStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("DOCUMENT_NOT_FOUND", "Document introuvable."));

@@ -6,6 +6,7 @@ import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import com.kayconect.authentication.application.AccountEmail;
 import com.kayconect.authentication.infrastructure.SmtpAccountEmailSender;
+import com.kayconect.mailing.infrastructure.SmtpMailer;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -25,7 +26,8 @@ class SmtpAccountEmailSenderTests {
         mailSender.setHost("localhost");
         mailSender.setPort(GREEN_MAIL.getSmtp().getPort());
         mailSender.setDefaultEncoding("UTF-8");
-        SmtpAccountEmailSender sender = new SmtpAccountEmailSender(mailSender, "KayConect <no-reply@kayconect.com>");
+        SmtpAccountEmailSender sender = new SmtpAccountEmailSender(
+                new SmtpMailer(mailSender, "KayConect <no-reply@kayconect.com>"));
 
         sender.send(new AccountEmail(AccountEmail.Type.EMAIL_VERIFICATION, "awa@example.sn", "Awa",
                 "https://app.kayconect.test/verify-email?token=abc"));

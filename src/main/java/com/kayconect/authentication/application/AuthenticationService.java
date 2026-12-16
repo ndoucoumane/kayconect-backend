@@ -1,12 +1,13 @@
 package com.kayconect.authentication.application;
 
+import com.kayconect.authentication.config.AuthenticationProperties;
 import com.kayconect.authentication.domain.UserCredentials;
 import com.kayconect.authentication.infrastructure.UserCredentialsRepository;
 import com.kayconect.common.exception.ForbiddenException;
 import com.kayconect.common.exception.KayconectException;
 import com.kayconect.common.exception.TooManyRequestsException;
 import com.kayconect.common.exception.UnauthorizedException;
-import com.kayconect.authentication.config.AuthenticationProperties;
+import com.kayconect.common.security.SecureTokens;
 import com.kayconect.identity.CreateUserCommand;
 import com.kayconect.identity.UserService;
 import com.kayconect.identity.UserStatus;

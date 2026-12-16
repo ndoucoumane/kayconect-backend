@@ -1,6 +1,7 @@
 package com.kayconect.profiles.application;
 
 import com.kayconect.authorization.AuthorizationService;
+import com.kayconect.authorization.Permission;
 import com.kayconect.authorization.TenantContext;
 import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.profiles.domain.ProfessionalProfile;
@@ -9,8 +10,13 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Résolution d'un profil appartenant à l'utilisateur courant. Le profil d'un autre utilisateur
- * est traité comme inexistant (404).
+ * Règle unique d'accès en gestion à un profil :
+ * <ul>
+ *   <li>profil personnel : son propriétaire uniquement ;</li>
+ *   <li>profil d'entreprise : les membres disposant de
+ *       {@link Permission#ORGANIZATION_CARDS_MANAGE} dans l'organisation propriétaire.</li>
+ * </ul>
+ * Dans tous les autres cas le profil est traité comme inexistant (404).
  */
 @Component
 class ProfileAccess {
@@ -23,10 +29,17 @@ class ProfileAccess {
         this.authorizationService = authorizationService;
     }
 
-    ProfessionalProfile requireOwned(UUID profileId) {
+    ProfessionalProfile requireManageable(UUID profileId) {
         TenantContext context = authorizationService.personalContext();
-        return profileRepository.findByIdAndOwnerUserId(profileId, context.userId())
-                .orElseThrow(ProfileAccess::notFound);
+        ProfessionalProfile profile = profileRepository.findById(profileId).orElseThrow(ProfileAccess::notFound);
+        if (context.userId().equals(profile.getOwnerUserId())) {
+            return profile;
+        }
+        if (profile.isOrganizationOwned()) {
+            authorizationService.requirePermission(profile.getOrganizationId(), Permission.ORGANIZATION_CARDS_MANAGE);
+            return profile;
+        }
+        throw notFound();
     }
 
     static ResourceNotFoundException notFound() {

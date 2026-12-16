@@ -4,6 +4,7 @@ import com.kayconect.authentication.domain.OneTimeToken;
 import com.kayconect.authentication.domain.OneTimeTokenPurpose;
 import com.kayconect.authentication.infrastructure.OneTimeTokenRepository;
 import com.kayconect.common.exception.BusinessRuleException;
+import com.kayconect.common.security.SecureTokens;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

@@ -19,13 +19,20 @@ class RolePermissionsTests {
     void adminManagesOrganizationAndMembersButNotOwners() {
         assertThat(RolePermissions.permissionsOf(OrganizationRole.ORGANIZATION_ADMIN)).containsExactlyInAnyOrder(
                 Permission.ORGANIZATION_READ, Permission.ORGANIZATION_UPDATE,
-                Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.ORGANIZATION_PROFILES_READ);
+                Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.ORGANIZATION_PROFILES_READ,
+                Permission.INVITATION_MANAGE, Permission.ORGANIZATION_CARDS_MANAGE, Permission.BRANDING_MANAGE,
+                Permission.TEAM_MANAGE);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = OrganizationRole.class, names = {"MANAGER", "MEMBER"})
-    void managerAndMemberCanOnlyRead(OrganizationRole role) {
-        assertThat(RolePermissions.permissionsOf(role))
+    @Test
+    void managerReadsAndOrganizesTeams() {
+        assertThat(RolePermissions.permissionsOf(OrganizationRole.MANAGER))
+                .containsExactlyInAnyOrder(Permission.ORGANIZATION_READ, Permission.MEMBER_READ, Permission.TEAM_MANAGE);
+    }
+
+    @Test
+    void memberCanOnlyRead() {
+        assertThat(RolePermissions.permissionsOf(OrganizationRole.MEMBER))
                 .containsExactlyInAnyOrder(Permission.ORGANIZATION_READ, Permission.MEMBER_READ);
     }
 

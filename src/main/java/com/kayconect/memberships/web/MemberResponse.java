@@ -2,7 +2,9 @@ package com.kayconect.memberships.web;
 
 import com.kayconect.authorization.OrganizationRole;
 import com.kayconect.memberships.application.MemberDetails;
+import com.kayconect.memberships.domain.UnitType;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record MemberResponse(
@@ -12,7 +14,9 @@ public record MemberResponse(
         String firstName,
         String lastName,
         OrganizationRole role,
-        Instant joinedAt) {
+        Instant joinedAt,
+        UnitResponse department,
+        List<UnitResponse> teams) {
 
     static MemberResponse from(MemberDetails details) {
         return new MemberResponse(
@@ -22,6 +26,9 @@ public record MemberResponse(
                 details.firstName(),
                 details.lastName(),
                 details.role(),
-                details.joinedAt());
+                details.joinedAt(),
+                details.units().stream().filter(unit -> unit.type() == UnitType.DEPARTMENT)
+                        .map(UnitResponse::from).findFirst().orElse(null),
+                details.units().stream().filter(unit -> unit.type() == UnitType.TEAM).map(UnitResponse::from).toList());
     }
 }

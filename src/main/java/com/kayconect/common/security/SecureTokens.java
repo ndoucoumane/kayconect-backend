@@ -1,4 +1,4 @@
-package com.kayconect.authentication.application;
+package com.kayconect.common.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

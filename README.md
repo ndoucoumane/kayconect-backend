@@ -70,6 +70,7 @@ src/main/java/com/kayconect/
 ├── KayconectApplication.java
 ├── common/               # noyau partagé : erreurs RFC 9457, audit, pagination, validations
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
+├── mailing/              # port d'envoi d'emails transactionnels (SMTP)
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
 ├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c, scans et statistiques
@@ -79,7 +80,7 @@ src/main/java/com/kayconect/
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
 ├── identity/             # utilisateurs (statut du compte, rôle plateforme)
 ├── authorization/        # contexte tenant, rôles d'organisation, permissions
-├── memberships/          # appartenance utilisateur ↔ organisation
+├── memberships/          # appartenances, invitations, départements et équipes
 └── organizations/        # organisations (informations légales, identité visuelle, paramètres)
 src/main/resources/
 ├── application*.yml      # configuration par profil
@@ -94,7 +95,8 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `organizations → memberships, authorization, common` · `authentication → identity, common` ·
 `storage → common` · `profiles → authorization, storage, common` ·
 `cards → profiles, authorization, common` · `sharing → cards, authorization, common` ·
-`publicpage → cards, profiles, design, common` · `design → cards, authorization, common`.
+`publicpage → cards, profiles, design, organizations, common` · `design → cards, authorization, common`.
+Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
 
@@ -184,9 +186,19 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 | GET | `/api/v1/organizations/{id}` | `ORGANIZATION_READ` |
 | PUT | `/api/v1/organizations/{id}` | `ORGANIZATION_UPDATE` |
 | GET | `/api/v1/organizations/{id}/members` | `MEMBER_READ` |
-| POST | `/api/v1/organizations/{id}/members` | `MEMBER_MANAGE` (+ `MEMBER_MANAGE_OWNERS` pour un owner) |
-| PATCH | `/api/v1/organizations/{id}/members/{membershipId}` | idem |
-| DELETE | `/api/v1/organizations/{id}/members/{membershipId}` | idem |
+| PATCH / DELETE | `/api/v1/organizations/{id}/members/{membershipId}` | `MEMBER_MANAGE` (+ `MEMBER_MANAGE_OWNERS` pour un owner) |
+| POST | `/api/v1/organizations/{id}/members/me/leave` | membre (sauf dernier owner) |
+| PUT | `/api/v1/organizations/{id}/members/{membershipId}/units` | `TEAM_MANAGE` |
+| GET / POST / PUT / DELETE | `/api/v1/organizations/{id}/units[/{unitId}]` | lecture `MEMBER_READ`, gestion `TEAM_MANAGE` |
+| POST / GET | `/api/v1/organizations/{id}/invitations` | `INVITATION_MANAGE` (+ `MEMBER_MANAGE_OWNERS` pour inviter un owner) |
+| POST | `/api/v1/organizations/{id}/invitations/{invitationId}/resend` · `/revoke` | `INVITATION_MANAGE` |
+| GET · POST | `/api/v1/invitations` · `/resolve` · `/{id}/accept` · `/{id}/decline` | destinataire (compte vérifié) |
+| PUT / DELETE | `/api/v1/organizations/{id}/logo` | `BRANDING_MANAGE` |
+| GET / PUT / DELETE | `/api/v1/organizations/{id}/design` | lecture membre, modification `BRANDING_MANAGE` |
+| POST | `/api/v1/organizations/{id}/profiles` | `ORGANIZATION_CARDS_MANAGE` (profil d'entreprise) |
+| POST / GET | `/api/v1/organizations/{id}/cards` | `ORGANIZATION_CARDS_MANAGE` (cartes d'entreprise) |
+| PUT / DELETE | `/api/v1/organizations/{id}/cards/{cardId}/holder` | `ORGANIZATION_CARDS_MANAGE` (attribution) |
+| GET | `/api/v1/cards/assigned` | cartes d'entreprise attribuées à l'utilisateur |
 
 Toutes les erreurs suivent RFC 9457 (Problem Details) avec une propriété `code` stable.
 Multi-tenant et autorisations : voir [ADR 0002](docs/adr/0002-multi-tenancy-and-authorization.md).

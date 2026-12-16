@@ -50,8 +50,12 @@ public class Organization extends AuditableEntity {
     @Column(name = "country_code")
     private String countryCode;
 
-    @Column(name = "logo_url")
-    private String logoUrl;
+    /** Logo téléversé : clé dans le stockage objet (lecture par URL pré-signée). */
+    @Column(name = "logo_storage_key")
+    private String logoStorageKey;
+
+    @Column(name = "logo_content_type")
+    private String logoContentType;
 
     @Column(name = "brand_color")
     private String brandColor;
@@ -74,11 +78,19 @@ public class Organization extends AuditableEntity {
     }
 
     public void update(OrganizationDetails details) {
+        requireActive();
+        apply(details);
+    }
+
+    public void requireActive() {
         if (status != OrganizationStatus.ACTIVE) {
             throw new BusinessRuleException("ORGANIZATION_NOT_ACTIVE",
                     "Une organisation suspendue ou archivée ne peut pas être modifiée.");
         }
-        apply(details);
+    }
+
+    public boolean isActive() {
+        return status == OrganizationStatus.ACTIVE;
     }
 
     public void changeStatus(OrganizationStatus status) {
@@ -96,7 +108,6 @@ public class Organization extends AuditableEntity {
         this.addressLine = details.addressLine();
         this.city = details.city();
         this.countryCode = details.countryCode();
-        this.logoUrl = details.logoUrl();
         this.brandColor = details.brandColor() == null ? null : details.brandColor().toUpperCase(Locale.ROOT);
         this.settings = details.settings() == null
                 ? OrganizationSettings.DEFAULTS
@@ -147,8 +158,20 @@ public class Organization extends AuditableEntity {
         return countryCode;
     }
 
-    public String getLogoUrl() {
-        return logoUrl;
+    /** @return la clé de l'ancien logo, à supprimer du stockage, ou {@code null} */
+    public String changeLogo(String storageKey, String contentType) {
+        String previous = logoStorageKey;
+        this.logoStorageKey = storageKey;
+        this.logoContentType = contentType;
+        return previous;
+    }
+
+    public String getLogoStorageKey() {
+        return logoStorageKey;
+    }
+
+    public String getLogoContentType() {
+        return logoContentType;
     }
 
     public String getBrandColor() {

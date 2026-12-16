@@ -110,6 +110,44 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void companyCardOwnershipIsEnforcedByTheDatabase() {
+        UUID userId = UUID.randomUUID();
+        insertUser(userId, "db-" + userId + "@kayconect.test");
+        UUID organizationId = UUID.randomUUID();
+        insertOrganization(organizationId, "db-" + organizationId);
+        UUID profileId = insertProfile(userId, "db-" + UUID.randomUUID());
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into digital_cards (id, owner_user_id, owner_organization_id, profile_id, public_id, label,
+                                           status, created_at, updated_at, version)
+                values (?, ?, ?, ?, 'BBBBBBBBBBB1', 'X', 'DRAFT', now(), now(), 0)
+                """, UUID.randomUUID(), userId, organizationId, profileId))
+                .as("une carte a un seul propriétaire")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into digital_cards (id, owner_user_id, holder_user_id, profile_id, public_id, label,
+                                           status, created_at, updated_at, version)
+                values (?, ?, ?, ?, 'BBBBBBBBBBB2', 'X', 'DRAFT', now(), now(), 0)
+                """, UUID.randomUUID(), userId, userId, profileId))
+                .as("seule une carte d'entreprise a un titulaire")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into digital_cards (id, owner_organization_id, profile_id, public_id, label, status,
+                                           is_primary, created_at, updated_at, version)
+                values (?, ?, ?, 'BBBBBBBBBBB3', 'X', 'DRAFT', true, now(), now(), 0)
+                """, UUID.randomUUID(), organizationId, profileId))
+                .as("une carte d'entreprise n'est jamais principale")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into professional_profiles (id, slug, status, first_name, last_name, contact_visibility,
+                                                   created_at, updated_at, version)
+                values (?, ?, 'ACTIVE', 'A', 'B', '{}'::jsonb, now(), now(), 0)
+                """, UUID.randomUUID(), "db-" + UUID.randomUUID()))
+                .as("un profil a un propriétaire ou une organisation")
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     private void insertCard(UUID ownerId, UUID profileId, String publicId, String status, boolean primary,
             String alias) {
         jdbcTemplate.update("""

@@ -24,12 +24,11 @@ public record UpdateOrganizationRequest(
         @Size(max = 255) String addressLine,
         @Size(max = 100) String city,
         @Schema(example = "SN") @CountryCode String countryCode,
-        @Size(max = 512) @Pattern(regexp = ValidationPatterns.HTTPS_URL) String logoUrl,
         @Schema(example = "#0A66C2") @Pattern(regexp = ValidationPatterns.HEX_COLOR) String brandColor,
         @Valid OrganizationSettingsPayload settings) {
 
     OrganizationDetails toDetails() {
         return new OrganizationDetails(name, legalName, registrationNumber, taxId, email, phone, website,
-                addressLine, city, countryCode, logoUrl, brandColor, settings == null ? null : settings.toSettings());
+                addressLine, city, countryCode, brandColor, settings == null ? null : settings.toSettings());
     }
 }

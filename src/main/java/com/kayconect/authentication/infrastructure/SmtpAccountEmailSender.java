@@ -2,33 +2,25 @@ package com.kayconect.authentication.infrastructure;
 
 import com.kayconect.authentication.application.AccountEmail;
 import com.kayconect.authentication.application.AccountEmailSender;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.kayconect.mailing.MailMessage;
+import com.kayconect.mailing.Mailer;
 import org.springframework.stereotype.Component;
 
 /**
- * Envoi SMTP minimal (texte brut, français) des emails de compte.
+ * Rédaction (texte brut, français) et envoi des emails de compte via le module Mailing.
  */
 @Component
 public class SmtpAccountEmailSender implements AccountEmailSender {
 
-    private final JavaMailSender mailSender;
-    private final String from;
+    private final Mailer mailer;
 
-    public SmtpAccountEmailSender(JavaMailSender mailSender, @Value("${kayconect.mail.from}") String from) {
-        this.mailSender = mailSender;
-        this.from = from;
+    public SmtpAccountEmailSender(Mailer mailer) {
+        this.mailer = mailer;
     }
 
     @Override
     public void send(AccountEmail email) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(email.recipient());
-        message.setSubject(subject(email.type()));
-        message.setText(body(email));
-        mailSender.send(message);
+        mailer.send(new MailMessage(email.recipient(), subject(email.type()), body(email)));
     }
 
     static String subject(AccountEmail.Type type) {

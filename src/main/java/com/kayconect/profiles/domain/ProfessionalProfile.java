@@ -1,5 +1,6 @@
 package com.kayconect.profiles.domain;
 
+import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,7 +17,8 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "professional_profiles")
 public class ProfessionalProfile extends AuditableEntity {
 
-    @Column(name = "owner_user_id", nullable = false, updatable = false)
+    /** Propriétaire individuel ; {@code null} pour un profil d'entreprise (propriété de l'organisation). */
+    @Column(name = "owner_user_id", updatable = false)
     private UUID ownerUserId;
 
     @Column(name = "organization_id")
@@ -81,6 +83,21 @@ public class ProfessionalProfile extends AuditableEntity {
     public ProfessionalProfile(UUID ownerUserId, UUID organizationId, String slug, ProfileDetails details,
             ContactVisibility contactVisibility) {
         this.ownerUserId = Objects.requireNonNull(ownerUserId, "ownerUserId");
+        init(organizationId, slug, details, contactVisibility);
+    }
+
+    private ProfessionalProfile(UUID organizationId, String slug, ProfileDetails details,
+            ContactVisibility contactVisibility) {
+        init(Objects.requireNonNull(organizationId, "organizationId"), slug, details, contactVisibility);
+    }
+
+    /** Profil d'entreprise : propriété de l'organisation, géré par ses administrateurs. */
+    public static ProfessionalProfile ofOrganization(UUID organizationId, String slug, ProfileDetails details,
+            ContactVisibility contactVisibility) {
+        return new ProfessionalProfile(organizationId, slug, details, contactVisibility);
+    }
+
+    private void init(UUID organizationId, String slug, ProfileDetails details, ContactVisibility contactVisibility) {
         this.organizationId = organizationId;
         this.slug = Objects.requireNonNull(slug, "slug");
         this.status = ProfileStatus.ACTIVE;
@@ -88,6 +105,10 @@ public class ProfessionalProfile extends AuditableEntity {
     }
 
     public void update(ProfileDetails details, UUID organizationId, ContactVisibility contactVisibility) {
+        if (isOrganizationOwned() && !Objects.equals(organizationId, this.organizationId)) {
+            throw new BusinessRuleException("ORGANIZATION_PROFILE_LOCKED",
+                    "Un profil d'entreprise reste rattaché à son organisation.");
+        }
         this.organizationId = organizationId;
         this.firstName = details.firstName().trim();
         this.lastName = details.lastName().trim();
@@ -123,6 +144,17 @@ public class ProfessionalProfile extends AuditableEntity {
 
     public void changePhoto(UUID photoMediaId) {
         this.photoMediaId = photoMediaId;
+    }
+
+    /** Un profil personnel cesse d'être associé à une organisation (départ du collaborateur). */
+    public void detachFromOrganization() {
+        if (!isOrganizationOwned()) {
+            this.organizationId = null;
+        }
+    }
+
+    public boolean isOrganizationOwned() {
+        return ownerUserId == null;
     }
 
     public boolean isPublic(ContactField field) {

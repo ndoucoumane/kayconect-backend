@@ -4,6 +4,7 @@ import com.kayconect.cards.CardDirectory;
 import com.kayconect.cards.CardReference;
 import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.design.DesignDirectory;
+import com.kayconect.organizations.OrganizationDirectory;
 import com.kayconect.profiles.ProfileDirectory;
 import com.kayconect.profiles.PublicProfile;
 import java.util.Optional;
@@ -22,13 +23,15 @@ public class PublicCardPageService {
     private final ProfileDirectory profileDirectory;
     private final VCardGenerator vCardGenerator;
     private final DesignDirectory designDirectory;
+    private final OrganizationDirectory organizationDirectory;
 
     PublicCardPageService(CardDirectory cardDirectory, ProfileDirectory profileDirectory, VCardGenerator vCardGenerator,
-            DesignDirectory designDirectory) {
+            DesignDirectory designDirectory, OrganizationDirectory organizationDirectory) {
         this.cardDirectory = cardDirectory;
         this.profileDirectory = profileDirectory;
         this.vCardGenerator = vCardGenerator;
         this.designDirectory = designDirectory;
+        this.organizationDirectory = organizationDirectory;
     }
 
     public PublicCardPage byPublicId(String publicId) {
@@ -52,7 +55,10 @@ public class PublicCardPageService {
         PublicProfile profile = profileDirectory.findPublicProfile(card.profileId()).orElseThrow(PublicCardPageService::notFound);
         return new PublicCardPage(card.publicId(), card.permanentUrl(), card.alias(), card.aliasUrl(), card.headline(),
                 profile, ContactActions.of(profile, card.publicId(), card.permanentUrl()),
-                designDirectory.resolveForCard(card.id()));
+                designDirectory.resolveForCard(card),
+                card.organizationOwned()
+                        ? organizationDirectory.findActiveBranding(card.ownerOrganizationId()).orElse(null)
+                        : null);
     }
 
     private static ResourceNotFoundException notFound() {
