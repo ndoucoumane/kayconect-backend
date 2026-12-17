@@ -37,3 +37,7 @@ kayconect:
     ops-email: ops@kayconect.test
     # Les tests déclenchent eux-mêmes les nouvelles tentatives (NotificationDeliveryService.retryDue).
     retry-cron: "-"
+  http:
+    # Les tests enchaînent des centaines de requêtes depuis la même IP ; RateLimitIT active la limitation.
+    rate-limit:
+      enabled: false

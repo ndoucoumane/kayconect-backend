@@ -1,0 +1,133 @@
+# Production KayConect sur un serveur unique : Caddy (HTTPS automatique) → API, PostgreSQL, MinIO,
+# sauvegardes quotidiennes. Seul Caddy est exposé (80/443) ; base, stockage et supervision restent internes.
+#
+# Usage : cp .env.prod.example .env.prod (puis renseigner les secrets)
+#         docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+# Voir docs/deployment.md.
+name: kayconect-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${KAYCONECT_HTTP_PORT:-80}:80"
+      - "${KAYCONECT_HTTPS_PORT:-443}:443"
+      - "${KAYCONECT_HTTPS_PORT:-443}:443/udp"
+    environment:
+      KAYCONECT_ACME_EMAIL: ${KAYCONECT_ACME_EMAIL:?}
+      KAYCONECT_API_DOMAIN: ${KAYCONECT_API_DOMAIN:?}
+      KAYCONECT_PUBLIC_DOMAIN: ${KAYCONECT_PUBLIC_DOMAIN:?}
+      KAYCONECT_FRONTEND_UPSTREAM: ${KAYCONECT_FRONTEND_UPSTREAM:?}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+  app:
+    image: ${KAYCONECT_IMAGE:-ghcr.io/ndoucoumane/kayconect-backend}:${KAYCONECT_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    env_file: .env.prod
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      KAYCONECT_DB_URL: jdbc:postgresql://postgres:5432/${KAYCONECT_POSTGRES_DB:-kayconect}
+      KAYCONECT_STORAGE_ENDPOINT: http://minio:9000
+    expose:
+      - "8080"
+      - "8081"
+    deploy:
+      resources:
+        limits:
+          memory: ${KAYCONECT_APP_MEMORY:-1536m}
+    logging: *logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${KAYCONECT_POSTGRES_DB:-kayconect}
+      POSTGRES_USER: ${KAYCONECT_DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${KAYCONECT_DB_PASSWORD:?}
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${KAYCONECT_STORAGE_ACCESS_KEY:?}
+      MINIO_ROOT_PASSWORD: ${KAYCONECT_STORAGE_SECRET_KEY:?}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # Crée le bucket des fichiers s'il n'existe pas (idempotent), puis s'arrête.
+  minio-init:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      ACCESS_KEY: ${KAYCONECT_STORAGE_ACCESS_KEY:?}
+      SECRET_KEY: ${KAYCONECT_STORAGE_SECRET_KEY:?}
+      BUCKET: ${KAYCONECT_STORAGE_BUCKET:-kayconect}
+    entrypoint: ["/bin/sh", "-c", "mc alias set local http://minio:9000 \"$$ACCESS_KEY\" \"$$SECRET_KEY\" && mc mb --ignore-existing \"local/$$BUCKET\""]
+    restart: "no"
+
+  backup:
+    build: ./deploy/backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${KAYCONECT_POSTGRES_DB:-kayconect}
+      PGUSER: ${KAYCONECT_DB_USERNAME:?}
+      PGPASSWORD: ${KAYCONECT_DB_PASSWORD:?}
+      KAYCONECT_BACKUP_CRON: ${KAYCONECT_BACKUP_CRON:-30 2 * * *}
+      KAYCONECT_BACKUP_LOCAL_DAYS: ${KAYCONECT_BACKUP_LOCAL_DAYS:-7}
+      KAYCONECT_BACKUP_REMOTE_DAYS: ${KAYCONECT_BACKUP_REMOTE_DAYS:-30}
+      KAYCONECT_BACKUP_S3_ENDPOINT: ${KAYCONECT_BACKUP_S3_ENDPOINT:-}
+      KAYCONECT_BACKUP_S3_ACCESS_KEY: ${KAYCONECT_BACKUP_S3_ACCESS_KEY:-}
+      KAYCONECT_BACKUP_S3_SECRET_KEY: ${KAYCONECT_BACKUP_S3_SECRET_KEY:-}
+      KAYCONECT_BACKUP_S3_BUCKET: ${KAYCONECT_BACKUP_S3_BUCKET:-}
+    volumes:
+      - backups:/backups
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  minio-data:
+  backups:

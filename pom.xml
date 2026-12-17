@@ -27,6 +27,7 @@
         <zxing.version>3.5.4</zxing.version>
         <ez-vcard.version>0.12.2</ez-vcard.version>
         <pdfbox.version>3.0.3</pdfbox.version>
+        <bucket4j.version>8.22.0</bucket4j.version>
     </properties>
 
     <dependencyManagement>
@@ -146,10 +147,25 @@
             <version>${pdfbox.version}</version>
         </dependency>
 
+        <!-- Limitation de débit (seaux à jetons en mémoire, bornés par Caffeine) -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <!-- Operations -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
         <!-- Tests -->

@@ -52,13 +52,25 @@ En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAY
 `KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`) et
 `KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `KAYCONECT_ANALYTICS_COUNTRY_HEADER`
 (en-tête de pays du CDN, `CF-IPCountry` par défaut), `KAYCONECT_BILLING_MANUAL_INSTRUCTIONS` (consignes
-de règlement des commandes), `KAYCONECT_PICKUP_ADDRESS` (point de retrait des cartes physiques), `KAYCONECT_OPS_EMAIL` (boîte d'exploitation :
+de règlement des commandes), `KAYCONECT_CORS_ALLOWED_ORIGINS` (origines du frontend, par défaut `KAYCONECT_FRONTEND_BASE_URL`),
+`KAYCONECT_PICKUP_ADDRESS` (point de retrait des cartes physiques), `KAYCONECT_OPS_EMAIL` (boîte d'exploitation :
 règlements à confirmer, commandes à fabriquer) et les mentions de facturation `KAYCONECT_INVOICE_SELLER_*` (raison sociale, adresse,
 NINEA, RCCM, email) et `KAYCONECT_INVOICE_TAX_RATE_BP` (taxe incluse, 0 par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
 vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
 Variables d'environnement (toutes préfixées `KAYCONECT_`) : voir [.env.example](.env.example).
 En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml` ; en `prod`, `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME` et `KAYCONECT_DB_PASSWORD` sont obligatoires.
+
+## Production
+
+Déploiement sur un serveur avec Docker Compose (Caddy et HTTPS automatique, PostgreSQL, MinIO, sauvegardes) :
+voir le [guide de déploiement](docs/deployment.md), [`.env.prod.example`](.env.prod.example) et
+l'[audit de sécurité](docs/security-audit.md) ([ADR 0018](docs/adr/0018-production-readiness.md)).
+
+- Image : `docker build -t kayconect-backend .` (publiée sur GHCR pour chaque étiquette `vX.Y.Z`).
+- Intégration continue : `.github/workflows/ci.yml` (tests complets et image à chaque push) et `release.yml`.
+- Tests de charge : [load-tests](load-tests/README.md) (k6).
+- Supervision : `/actuator/health/{liveness,readiness}` et `/actuator/prometheus` sur le port interne 8081 en production.
 
 ## Tests
 
