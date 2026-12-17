@@ -58,6 +58,15 @@ class BillingMails {
                         + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\nMerci de votre confiance." + SIGNATURE);
     }
 
+    BillingMail refunded(Payment payment, Plan plan) {
+        return new BillingMail("SUBSCRIPTION_REFUNDED", payment.getRequestedBy(),
+                "KayConect — Remboursement " + payment.getReference(),
+                "Bonjour,\n\nVotre paiement de l'offre « " + plan.getName() + " »" + holder(payment.subject())
+                        + " (" + Amounts.format(payment.getAmount()) + " " + payment.getCurrency() + ", référence "
+                        + payment.getReference() + ") a été remboursé. L'avoir correspondant est disponible dans "
+                        + "vos factures.\n\nGérer votre offre :\n\n" + billingUrl(payment.subject()) + SIGNATURE);
+    }
+
     BillingMail renewalReminder(Subscription subscription, Plan plan) {
         if (subscription.isTrial()) {
             return new BillingMail("TRIAL_ENDING", subscription.getBillingUserId(), "KayConect — Votre essai se termine bientôt",

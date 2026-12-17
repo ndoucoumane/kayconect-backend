@@ -76,6 +76,8 @@ src/main/java/com/kayconect/
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
 ├── mailing/              # envoi SMTP, utilisé par le canal email des notifications
 ├── notifications/        # boîte d'envoi transactionnelle : canaux, reprises, journal, boîte d'exploitation
+├── audit/                # journal d'audit en ajout seul, chaîné par empreintes SHA-256
+├── administration/       # administration globale : comptes, statistiques
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
 ├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c
@@ -118,6 +120,8 @@ il implémente les ports de limites déclarés par ces modules, qui n'en dépend
 `nfc → physicalcards, cards, authorization, common` ([ADR 0015](docs/adr/0015-nfc.md)).
 `notifications → mailing, identity, authorization, common` : les modules qui notifient (authentication, memberships,
 cards, contacts, subscriptions, physicalcards) en dépendent, jamais l'inverse ([ADR 0016](docs/adr/0016-notifications.md)).
+`audit → authorization, common` : les modules qui journalisent en dépendent. `administration → identity, memberships,
+authorization, audit, common` ([ADR 0017](docs/adr/0017-administration-audit.md)).
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
@@ -248,6 +252,19 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 |---|---|---|
 | GET | `/api/v1/platform/notifications[?status=&category=&recipient=]` | Journal des notifications (SUPER_ADMIN) |
 | GET · POST | `/api/v1/platform/notifications/{id}` · `/{id}/retry` | Détail (contenu s'il n'est pas effacé, tentatives) · relancer une notification abandonnée |
+
+### Administration globale et audit (SUPER_ADMIN) — [ADR 0017](docs/adr/0017-administration-audit.md)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/platform/users[?query=&status=&platformRole=]` · `/{id}` | Comptes : recherche, détail (organisations) |
+| POST · PUT | `/api/v1/platform/users/{id}/suspend` · `/reactivate` · `/deactivate` · `/platform-role` | Suspendre (sessions révoquées), réactiver, désactiver, rôle plateforme (jamais son propre compte) |
+| GET · POST | `/api/v1/platform/organizations[?query=&status=]` · `/{id}` · `/{id}/suspend` · `/{id}/reactivate` | Organisations : recherche, détail, suspension, réactivation |
+| GET · POST | `/api/v1/platform/cards[?query=&status=&ownerUserId=&organizationId=]` · `/{id}/suspend` · `/{id}/reactivate` | Cartes : recherche, suspension pour abus, levée |
+| GET | `/api/v1/platform/subscriptions[?planCode=&status=]` | Abonnements par offre et statut |
+| POST | `/api/v1/platform/payments/{id}/refund` · `/api/v1/platform/card-orders/{id}/refund` | Rembourser (avoir `AV-…`) un paiement d'abonnement ou une commande de cartes non fabriquée |
+| GET | `/api/v1/platform/statistics` | Indicateurs globaux (comptes, organisations, cartes, abonnements, chiffre d'affaires 12 mois, commandes, NFC, scans) |
+| GET | `/api/v1/platform/audit-events[?actorId=&action=&targetType=&targetId=&organizationId=&from=&to=]` · `/verification` | Journal d'audit · vérification de la chaîne d'empreintes |
 
 ### Accès public (sans authentification)
 

@@ -61,7 +61,8 @@ class NotificationDeliveryIT extends NotificationTestSupport {
         assertThat(pending.get("status").asText()).isEqualTo("PENDING");
         assertThat(pending.get("attempts").asInt()).isEqualTo(1);
         assertThat(pending.get("lastError").asText()).contains("Simulated SMTP failure");
-        assertThat(deliveryService.retryDue()).as("pas avant le délai").isZero();
+        deliveryService.retryDue();
+        assertThat(notificationsTo(admin, address).get(0).get("attempts").asInt()).as("pas avant le délai").isEqualTo(1);
 
         for (Duration delay : new Duration[] {Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
                 Duration.ofHours(2)}) {

@@ -1,5 +1,6 @@
 package com.kayconect.cards.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.authorization.TenantContext;
 import com.kayconect.cards.CardQuotaPolicy;
@@ -43,13 +44,15 @@ public class CardService {
     private final AuthorizationService authorizationService;
     private final CardQuotaPolicy quotaPolicy;
     private final CardAccess cardAccess;
+    private final AuditLog auditLog;
 
     CardService(
             CardRepository cardRepository,
             ProfileDirectory profileDirectory,
             AuthorizationService authorizationService,
             CardQuotaPolicy quotaPolicy,
-            CardAccess cardAccess) {
+            CardAccess cardAccess, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.cardRepository = cardRepository;
         this.profileDirectory = profileDirectory;
         this.authorizationService = authorizationService;
@@ -147,7 +150,10 @@ public class CardService {
     public DigitalCard suspend(UUID cardId) {
         DigitalCard card = requireOwnedCard(cardId);
         card.suspend(DatabaseClock.now());
-        return cardRepository.saveAndFlush(card);
+        DigitalCard saved = cardRepository.saveAndFlush(card);
+        auditLog.record("CARD_SUSPENDED", "CARD", card.getId(), card.getOwnerOrganizationId(),
+                AuditLog.details("publicId", card.getPublicId()));
+        return saved;
     }
 
     @Transactional
@@ -162,7 +168,10 @@ public class CardService {
     public DigitalCard archive(UUID cardId) {
         DigitalCard card = requireOwnedCard(cardId);
         card.archive(DatabaseClock.now());
-        return cardRepository.saveAndFlush(card);
+        DigitalCard saved = cardRepository.saveAndFlush(card);
+        auditLog.record("CARD_ARCHIVED", "CARD", card.getId(), card.getOwnerOrganizationId(),
+                AuditLog.details("publicId", card.getPublicId()));
+        return saved;
     }
 
     /**

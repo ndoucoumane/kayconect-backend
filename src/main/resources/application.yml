@@ -139,6 +139,8 @@ kayconect:
   invoicing:
     # Numéros {prefix}-{année}-{séquence} ; mentions du vendeur reprises sur chaque facture.
     number-prefix: KC
+    # Avoirs (remboursements) : {prefix}-{année}-{séquence}, séquence propre.
+    credit-note-prefix: AV
     seller-name: ${KAYCONECT_INVOICE_SELLER_NAME:KayConect}
     seller-address: ${KAYCONECT_INVOICE_SELLER_ADDRESS:}
     seller-tax-id: ${KAYCONECT_INVOICE_SELLER_TAX_ID:}

@@ -1,5 +1,6 @@
 package com.kayconect.physicalcards.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.physicalcards.domain.CardOrder;
@@ -35,9 +36,11 @@ public class StockService {
     private final StockMovementRepository movementRepository;
     private final AuthorizationService authorizationService;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     StockService(CardProductRepository productRepository, StockMovementRepository movementRepository,
-            AuthorizationService authorizationService, Clock clock) {
+            AuthorizationService authorizationService, Clock clock, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.authorizationService = authorizationService;
@@ -65,6 +68,8 @@ public class StockService {
                 .orElseThrow(CardCatalogService::productNotFound);
         int after = product.moveStock(quantity);
         productRepository.saveAndFlush(product);
+        auditLog.record("STOCK_MOVEMENT_RECORDED", "CARD_PRODUCT", productCode, null, AuditLog.details("kind", kind,
+                "quantity", quantity, "stockAfter", after, "note", note));
         return movementRepository.saveAndFlush(new StockMovement(product.getId(), kind, quantity, after, null, note, now()));
     }
 

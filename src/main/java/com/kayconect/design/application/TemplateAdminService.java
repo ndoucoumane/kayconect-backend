@@ -1,5 +1,6 @@
 package com.kayconect.design.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.common.exception.ConflictException;
@@ -28,9 +29,11 @@ public class TemplateAdminService {
     private final DesignTemplateVersionRepository versionRepository;
     private final TemplateStore store;
     private final AuthorizationService authorizationService;
+    private final AuditLog auditLog;
 
     TemplateAdminService(DesignTemplateRepository templateRepository, DesignTemplateVersionRepository versionRepository,
-            TemplateStore store, AuthorizationService authorizationService) {
+            TemplateStore store, AuthorizationService authorizationService, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.templateRepository = templateRepository;
         this.versionRepository = versionRepository;
         this.store = store;
@@ -66,6 +69,7 @@ public class TemplateAdminService {
         DesignTemplate template = templateRepository.saveAndFlush(new DesignTemplate(key, metadata.name(),
                 metadata.description(), metadata.category(), metadata.tier(), metadata.displayOrder()));
         versionRepository.saveAndFlush(new DesignTemplateVersion(template.getId(), 1, validated));
+        auditLog.record("TEMPLATE_CREATED", "DESIGN_TEMPLATE", key, null, AuditLog.details("tier", metadata.tier()));
         return new TemplateView(template, validated);
     }
 
@@ -74,6 +78,7 @@ public class TemplateAdminService {
         DesignTemplate template = store.requireByKey(key);
         template.updateMetadata(metadata.name(), metadata.description(), metadata.category(), metadata.tier(),
                 metadata.displayOrder());
+        auditLog.record("TEMPLATE_UPDATED", "DESIGN_TEMPLATE", key, null, AuditLog.details("tier", metadata.tier()));
         return new TemplateView(templateRepository.saveAndFlush(template), store.latestVersion(template).getConfig());
     }
 
@@ -85,6 +90,7 @@ public class TemplateAdminService {
         int number = template.nextVersion();
         templateRepository.saveAndFlush(template);
         versionRepository.saveAndFlush(new DesignTemplateVersion(template.getId(), number, validated));
+        auditLog.record("TEMPLATE_VERSION_ADDED", "DESIGN_TEMPLATE", key, null, AuditLog.details("version", number));
         return new TemplateView(template, validated);
     }
 
@@ -92,6 +98,7 @@ public class TemplateAdminService {
         authorizationService.platformContext();
         DesignTemplate template = store.requireByKey(key);
         template.publish(DatabaseClock.now());
+        auditLog.record("TEMPLATE_PUBLISHED", "DESIGN_TEMPLATE", key, null);
         return new TemplateView(templateRepository.saveAndFlush(template), store.latestVersion(template).getConfig());
     }
 
@@ -103,6 +110,7 @@ public class TemplateAdminService {
             throw new BusinessRuleException("DEFAULT_TEMPLATE_REQUIRED", "Le modèle par défaut ne peut pas être retiré.");
         }
         template.retire(DatabaseClock.now());
+        auditLog.record("TEMPLATE_RETIRED", "DESIGN_TEMPLATE", key, null);
         return new TemplateView(templateRepository.saveAndFlush(template), store.latestVersion(template).getConfig());
     }
 }

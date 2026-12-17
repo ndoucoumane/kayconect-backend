@@ -34,6 +34,8 @@ public record PaymentResponse(
         Instant periodStart,
         Instant periodEnd,
         @Schema(description = "Facture émise au paiement (GET /api/v1/invoices/{id})") UUID invoiceId,
+        @Schema(description = "Remboursement : date") Instant refundedAt,
+        @Schema(description = "Remboursement : avoir émis (GET /api/v1/invoices/{id})") UUID creditNoteId,
         Instant createdAt,
         @Schema(description = "Administration uniquement : utilisateur ayant commandé") UUID requestedBy) {
 
@@ -61,6 +63,7 @@ public record PaymentResponse(
                 view.status(), payment.getProvider(),
                 view.status() == PaymentStatus.PENDING ? payment.getInstructions() : null,
                 payment.getExpiresAt(), payment.getPaidAt(), payment.getProviderReference(), payment.getPeriodStart(),
-                payment.getPeriodEnd(), payment.getInvoiceId(), payment.getCreatedAt(), requestedBy);
+                payment.getPeriodEnd(), payment.getInvoiceId(), payment.getRefundedAt(), payment.getCreditNoteId(),
+                payment.getCreatedAt(), requestedBy);
     }
 }

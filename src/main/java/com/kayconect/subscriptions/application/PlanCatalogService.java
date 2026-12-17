@@ -1,5 +1,6 @@
 package com.kayconect.subscriptions.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.subscriptions.domain.Plan;
 import com.kayconect.subscriptions.domain.PlanScope;
@@ -19,8 +20,10 @@ public class PlanCatalogService {
 
     private final PlanRepository planRepository;
     private final AuthorizationService authorizationService;
+    private final AuditLog auditLog;
 
-    PlanCatalogService(PlanRepository planRepository, AuthorizationService authorizationService) {
+    PlanCatalogService(PlanRepository planRepository, AuthorizationService authorizationService, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.planRepository = planRepository;
         this.authorizationService = authorizationService;
     }
@@ -42,6 +45,10 @@ public class PlanCatalogService {
         authorizationService.platformContext();
         Plan plan = planRepository.findByCode(code).orElseThrow(SubscriptionService::planNotFound);
         plan.update(settings);
-        return planRepository.saveAndFlush(plan);
+        Plan saved = planRepository.saveAndFlush(plan);
+        auditLog.record("PLAN_UPDATED", "PLAN", code, null, AuditLog.details("name", settings.name(),
+                "monthlyPrice", settings.monthlyPrice(), "yearlyPrice", settings.yearlyPrice(),
+                "available", settings.available()));
+        return saved;
     }
 }

@@ -34,14 +34,20 @@ class InvoicePdfRenderer {
     private final PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     private final PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
 
-    byte[] render(Invoice invoice) {
+    /**
+     * @param creditedNumber numéro de la facture créditée (avoir), sinon {@code null}
+     */
+    byte[] render(Invoice invoice, String creditedNumber) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage(PDRectangle.A4);
             document.addPage(page);
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                 Writer writer = new Writer(content, page.getMediaBox().getHeight() - MARGIN);
-                writer.text(bold, 18, MARGIN, "FACTURE " + invoice.getNumber());
+                writer.text(bold, 18, MARGIN, (invoice.isCreditNote() ? "AVOIR " : "FACTURE ") + invoice.getNumber());
                 writer.text(regular, 10, MARGIN, "Date d'émission : " + DATE.format(invoice.getIssuedAt()));
+                if (invoice.isCreditNote()) {
+                    writer.text(regular, 10, MARGIN, "Avoir sur la facture " + creditedNumber);
+                }
                 writer.skip();
 
                 float top = writer.y;
@@ -73,7 +79,8 @@ class InvoicePdfRenderer {
                         + amount(invoice.getTaxAmount()) + " " + invoice.getCurrency());
                 writer.text(bold, 11, 360, "Total TTC : " + amount(invoice.getTotalAmount()) + " " + invoice.getCurrency());
                 writer.skip();
-                writer.text(regular, 9, MARGIN, "Facture acquittée. KayConect — Le contact devient connexion.");
+                writer.text(regular, 9, MARGIN, (invoice.isCreditNote() ? "Montant remboursé." : "Facture acquittée.")
+                        + " KayConect — Le contact devient connexion.");
             }
             document.save(out);
             return out.toByteArray();

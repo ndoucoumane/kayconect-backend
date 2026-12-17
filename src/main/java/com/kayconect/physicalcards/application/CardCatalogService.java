@@ -1,5 +1,6 @@
 package com.kayconect.physicalcards.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.common.exception.ConflictException;
 import com.kayconect.common.exception.ResourceNotFoundException;
@@ -25,9 +26,11 @@ public class CardCatalogService {
     private final CardProductRepository productRepository;
     private final DeliveryZoneRepository zoneRepository;
     private final AuthorizationService authorizationService;
+    private final AuditLog auditLog;
 
     CardCatalogService(CardProductRepository productRepository, DeliveryZoneRepository zoneRepository,
-            AuthorizationService authorizationService) {
+            AuthorizationService authorizationService, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.productRepository = productRepository;
         this.zoneRepository = zoneRepository;
         this.authorizationService = authorizationService;
@@ -53,7 +56,10 @@ public class CardCatalogService {
         if (productRepository.existsByCode(code)) {
             throw new ConflictException("CARD_PRODUCT_CODE_TAKEN", "Ce code de support est déjà utilisé.");
         }
-        return productRepository.saveAndFlush(new CardProduct(code, material, technology, settings));
+        CardProduct product = productRepository.saveAndFlush(new CardProduct(code, material, technology, settings));
+        auditLog.record("CARD_PRODUCT_CREATED", "CARD_PRODUCT", code, null, AuditLog.details("material", material,
+                "technology", technology, "unitPrice", settings.unitPrice(), "available", settings.available()));
+        return product;
     }
 
     @Transactional
@@ -61,6 +67,8 @@ public class CardCatalogService {
         authorizationService.platformContext();
         CardProduct product = productRepository.findLockedByCode(code).orElseThrow(CardCatalogService::productNotFound);
         product.update(settings);
+        auditLog.record("CARD_PRODUCT_UPDATED", "CARD_PRODUCT", code, null, AuditLog.details("unitPrice",
+                settings.unitPrice(), "available", settings.available()));
         return productRepository.saveAndFlush(product);
     }
 
@@ -75,7 +83,10 @@ public class CardCatalogService {
         if (zoneRepository.existsByCode(code)) {
             throw new ConflictException("DELIVERY_ZONE_CODE_TAKEN", "Ce code de zone est déjà utilisé.");
         }
-        return zoneRepository.saveAndFlush(new DeliveryZone(code, settings));
+        DeliveryZone zone = zoneRepository.saveAndFlush(new DeliveryZone(code, settings));
+        auditLog.record("DELIVERY_ZONE_CREATED", "DELIVERY_ZONE", code, null, AuditLog.details("fee", settings.fee(),
+                "available", settings.available()));
+        return zone;
     }
 
     @Transactional
@@ -83,6 +94,8 @@ public class CardCatalogService {
         authorizationService.platformContext();
         DeliveryZone zone = zoneRepository.findByCode(code).orElseThrow(CardCatalogService::zoneNotFound);
         zone.update(settings);
+        auditLog.record("DELIVERY_ZONE_UPDATED", "DELIVERY_ZONE", code, null, AuditLog.details("fee", settings.fee(),
+                "available", settings.available()));
         return zoneRepository.saveAndFlush(zone);
     }
 

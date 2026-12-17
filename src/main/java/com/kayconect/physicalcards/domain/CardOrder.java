@@ -114,6 +114,15 @@ public class CardOrder extends AuditableEntity {
     @Column(name = "canceled_at")
     private Instant canceledAt;
 
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
+    @Column(name = "refund_reference")
+    private String refundReference;
+
+    @Column(name = "credit_note_id")
+    private UUID creditNoteId;
+
     protected CardOrder() {
     }
 
@@ -193,6 +202,22 @@ public class CardOrder extends AuditableEntity {
         requirePending(now);
         this.canceledAt = now;
         changeStatus(CardOrderStatus.CANCELED, note, now, canceledBy);
+    }
+
+    /**
+     * Remboursement d'une commande réglée dont la fabrication n'a pas commencé.
+     *
+     * @param externalReference référence du remboursement chez le prestataire, ou {@code null}
+     */
+    public void refund(Instant now, UUID refundedBy, String externalReference, UUID issuedCreditNoteId, String note) {
+        if (status != CardOrderStatus.PAID) {
+            throw new BusinessRuleException("ORDER_NOT_REFUNDABLE",
+                    "Seule une commande réglée dont la fabrication n'a pas commencé peut être remboursée.");
+        }
+        this.refundedAt = now;
+        this.refundReference = externalReference;
+        this.creditNoteId = Objects.requireNonNull(issuedCreditNoteId, "creditNoteId");
+        changeStatus(CardOrderStatus.REFUNDED, note, now, refundedBy);
     }
 
     /** Enregistre l'expiration d'une commande non réglée à son échéance. */
@@ -366,5 +391,17 @@ public class CardOrder extends AuditableEntity {
 
     public Instant getCanceledAt() {
         return canceledAt;
+    }
+
+    public Instant getRefundedAt() {
+        return refundedAt;
+    }
+
+    public String getRefundReference() {
+        return refundReference;
+    }
+
+    public UUID getCreditNoteId() {
+        return creditNoteId;
     }
 }

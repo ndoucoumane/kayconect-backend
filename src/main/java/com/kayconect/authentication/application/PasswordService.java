@@ -1,5 +1,6 @@
 package com.kayconect.authentication.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authentication.config.AuthenticationProperties;
 import com.kayconect.authentication.domain.OneTimeToken;
 import com.kayconect.authentication.domain.OneTimeTokenPurpose;
@@ -37,6 +38,7 @@ public class PasswordService {
     private final ApplicationEventPublisher eventPublisher;
     private final AuthenticationProperties properties;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     PasswordService(
             OneTimeTokenService oneTimeTokenService,
@@ -49,7 +51,8 @@ public class PasswordService {
             AccountLinks accountLinks,
             ApplicationEventPublisher eventPublisher,
             AuthenticationProperties properties,
-            Clock clock) {
+            Clock clock, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.oneTimeTokenService = oneTimeTokenService;
         this.credentialsRepository = credentialsRepository;
         this.userService = userService;
@@ -97,6 +100,7 @@ public class PasswordService {
         sessionService.revokeAll(user.id(), SessionRevocationReason.PASSWORD_RESET, null);
         emailVerificationService.markVerified(user.id());
         notifyPasswordChanged(user);
+        auditLog.record("PASSWORD_RESET", "USER", user.id(), null);
     }
 
     /**
@@ -117,6 +121,7 @@ public class PasswordService {
         sessionService.revokeAll(userId, SessionRevocationReason.PASSWORD_CHANGED, currentSessionId);
         oneTimeTokenService.revokePending(userId, OneTimeTokenPurpose.PASSWORD_RESET);
         notifyPasswordChanged(user);
+        auditLog.record("PASSWORD_CHANGED", "USER", userId, null);
     }
 
     private UserCredentials requireCredentials(UUID userId) {

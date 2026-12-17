@@ -95,6 +95,15 @@ public class Payment extends AuditableEntity {
     @Column(name = "invoice_id")
     private UUID invoiceId;
 
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
+    @Column(name = "refund_reference")
+    private String refundReference;
+
+    @Column(name = "credit_note_id")
+    private UUID creditNoteId;
+
     protected Payment() {
     }
 
@@ -147,6 +156,21 @@ public class Payment extends AuditableEntity {
 
     public void invoicedBy(UUID issuedInvoiceId) {
         this.invoiceId = issuedInvoiceId;
+    }
+
+    /**
+     * Remboursement d'un paiement réglé et facturé, constaté par l'administration.
+     *
+     * @param externalReference référence du remboursement chez le prestataire, ou {@code null}
+     */
+    public void refund(Instant now, String externalReference, UUID issuedCreditNoteId) {
+        if (status != PaymentStatus.PAID || invoiceId == null) {
+            throw new BusinessRuleException("PAYMENT_NOT_REFUNDABLE", "Seul un paiement réglé et facturé se rembourse.");
+        }
+        this.status = PaymentStatus.REFUNDED;
+        this.refundedAt = now;
+        this.refundReference = externalReference;
+        this.creditNoteId = Objects.requireNonNull(issuedCreditNoteId, "creditNoteId");
     }
 
     public void cancel(Instant now) {
@@ -204,6 +228,18 @@ public class Payment extends AuditableEntity {
 
     public UUID getInvoiceId() {
         return invoiceId;
+    }
+
+    public Instant getRefundedAt() {
+        return refundedAt;
+    }
+
+    public String getRefundReference() {
+        return refundReference;
+    }
+
+    public UUID getCreditNoteId() {
+        return creditNoteId;
     }
 
     public PaymentKind getKind() {

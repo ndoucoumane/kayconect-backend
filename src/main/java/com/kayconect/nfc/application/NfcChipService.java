@@ -1,5 +1,6 @@
 package com.kayconect.nfc.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.authorization.Permission;
 import com.kayconect.common.exception.BusinessRuleException;
@@ -50,10 +51,12 @@ public class NfcChipService {
     private final AuthorizationService authorizationService;
     private final NfcProperties properties;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     NfcChipService(NfcChipRepository chipRepository, NfcChipEventRepository eventRepository,
             NfcAssociationSessionRepository sessionRepository, ChipTargets targets,
-            AuthorizationService authorizationService, NfcProperties properties, Clock clock) {
+            AuthorizationService authorizationService, NfcProperties properties, Clock clock, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.chipRepository = chipRepository;
         this.eventRepository = eventRepository;
         this.sessionRepository = sessionRepository;
@@ -130,9 +133,15 @@ public class NfcChipService {
                 throw new BusinessRuleException("NFC_CHIP_NOT_ON_PHYSICAL_CARD",
                         "La puce remplacée n'appartient pas à cette carte physique.");
             }
-            return details(replace(replacesChipId, uid, model, adminId, "Atelier KayConect", now));
+            NfcChip replacement = replace(replacesChipId, uid, model, adminId, "Atelier KayConect", now);
+            auditLog.record("NFC_CHIP_WORKSHOP_REPLACED", "NFC_CHIP", replacement.getId(), replacement.getOrganizationId(),
+                    AuditLog.details("uid", uid, "physicalCardId", physicalCardId, "replacedChipId", replacesChipId));
+            return details(replacement);
         }
-        return details(associate(targets.physicalCardForWorkshop(physicalCardId), uid, model, adminId, now));
+        NfcChip chip = associate(targets.physicalCardForWorkshop(physicalCardId), uid, model, adminId, now);
+        auditLog.record("NFC_CHIP_WORKSHOP_ASSOCIATED", "NFC_CHIP", chip.getId(), chip.getOrganizationId(),
+                AuditLog.details("uid", uid, "physicalCardId", physicalCardId));
+        return details(chip);
     }
 
     /** Puce perdue, volée ou endommagée : elle n'est plus associée (la carte numérique reste publique). */
@@ -142,6 +151,8 @@ public class NfcChipService {
         Instant now = now();
         chip.deactivate(now);
         chipRepository.saveAndFlush(chip);
+        auditLog.record("NFC_CHIP_DEACTIVATED", "NFC_CHIP", chip.getId(), chip.getOrganizationId(),
+                AuditLog.details("uid", chip.getUid(), "digitalCardId", chip.getDigitalCardId(), "reason", reason));
         eventRepository.saveAndFlush(new NfcChipEvent(chip, ChipEventType.DEACTIVATED, null, reason, currentUserId(), now));
         return details(chip);
     }

@@ -22,6 +22,8 @@ public record CardResponse(
         boolean primary,
         Instant publishedAt,
         Instant suspendedAt,
+        @Schema(description = "Suspension par l'administration KayConect : seule elle peut la lever")
+        Instant platformSuspendedAt,
         Instant archivedAt,
         Instant createdAt,
         Instant updatedAt) {
@@ -42,6 +44,7 @@ public record CardResponse(
                 card.isPrimary(),
                 card.getPublishedAt(),
                 card.getSuspendedAt(),
+                card.getPlatformSuspendedAt(),
                 card.getArchivedAt(),
                 card.getCreatedAt(),
                 card.getUpdatedAt());
