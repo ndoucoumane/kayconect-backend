@@ -24,10 +24,20 @@ Backend REST API de KayConect, une plateforme SaaS d'identité professionnelle n
 ## Démarrage rapide
 
 ```bash
+make dev                        # crée .env si besoin, démarre l'infrastructure puis le backend (profil dev)
+```
+
+Équivalent sans Make :
+
+```bash
 cp .env.example .env            # adapter les valeurs si besoin
 docker compose up -d            # PostgreSQL (5440), Mailpit (SMTP 1026, UI 8026), MinIO (API 9010, console 9011)
 ./mvnw spring-boot:run          # profil dev par défaut
 ```
+
+`make help` liste toutes les commandes : `make up` / `down` (infrastructure), `make run` (backend seul),
+`make test` (unitaires), `make verify` (suite complète), `make it IT=RefundIT` (un test d'intégration),
+`make db` (psql), `make docker-build`, `make prod-up` / `prod-logs` / `backup` (production).
 
 | URL | Description |
 |---|---|
