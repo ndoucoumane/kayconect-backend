@@ -62,6 +62,7 @@ class OrderSettlement {
         physicalCardRepository.saveAll(physicalCards(order));
         physicalCardRepository.flush();
         eventPublisher.publishEvent(mails.paid(order));
+        eventPublisher.publishEvent(mails.toProduce(order));
     }
 
     private List<PhysicalCard> physicalCards(CardOrder order) {

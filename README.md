@@ -52,7 +52,8 @@ En `prod`, sont obligatoires : `KAYCONECT_DB_URL`, `KAYCONECT_DB_USERNAME`, `KAY
 `KAYCONECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconect.com`) et
 `KAYCONECT_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `KAYCONECT_ANALYTICS_COUNTRY_HEADER`
 (en-tête de pays du CDN, `CF-IPCountry` par défaut), `KAYCONECT_BILLING_MANUAL_INSTRUCTIONS` (consignes
-de règlement des commandes), `KAYCONECT_PICKUP_ADDRESS` (point de retrait des cartes physiques) et les mentions de facturation `KAYCONECT_INVOICE_SELLER_*` (raison sociale, adresse,
+de règlement des commandes), `KAYCONECT_PICKUP_ADDRESS` (point de retrait des cartes physiques), `KAYCONECT_OPS_EMAIL` (boîte d'exploitation :
+règlements à confirmer, commandes à fabriquer) et les mentions de facturation `KAYCONECT_INVOICE_SELLER_*` (raison sociale, adresse,
 NINEA, RCCM, email) et `KAYCONECT_INVOICE_TAX_RATE_BP` (taxe incluse, 0 par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
 vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
@@ -73,7 +74,8 @@ src/main/java/com/kayconect/
 ├── KayconectApplication.java
 ├── common/               # noyau partagé : erreurs RFC 9457, audit, pagination, validations
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
-├── mailing/              # port d'envoi d'emails transactionnels (SMTP)
+├── mailing/              # envoi SMTP, utilisé par le canal email des notifications
+├── notifications/        # boîte d'envoi transactionnelle : canaux, reprises, journal, boîte d'exploitation
 ├── profiles/             # profils professionnels, réseaux sociaux, liens, photo et documents
 ├── cards/                # cartes numériques, URL publique permanente, alias, cycle de vie
 ├── sharing/              # QR Codes (PNG/SVG), redirection /p et /c
@@ -101,19 +103,21 @@ docs/adr/                 # décisions d'architecture
 Chaque nouveau module métier est un sous-package direct de `com.kayconect`.
 
 Graphe de dépendances (vérifié par `ModularityTests`) :
-`identity → common` · `authorization → identity, common` · `memberships → authorization, identity, common` ·
-`organizations → memberships, authorization, common` · `authentication → identity, common` ·
+`identity → common` · `authorization → identity, common` · `memberships → authorization, identity, notifications, common` ·
+`organizations → memberships, authorization, common` · `authentication → identity, notifications, common` ·
 `storage → common` · `profiles → authorization, storage, common` ·
-`cards → profiles, organizations, authorization, common` · `sharing → cards, analytics, common` ·
+`cards → profiles, organizations, authorization, notifications, common` · `sharing → cards, analytics, common` ·
 `analytics → cards, authorization, identity, common` ·
 `publicpage → cards, profiles, design, organizations, common` · `design → cards, authorization, common`.
-`contacts → cards, memberships, authorization, identity, mailing, common`.
+`contacts → cards, memberships, authorization, identity, notifications, common`.
 `invoicing → organizations, identity, storage, authorization, common` ([ADR 0013](docs/adr/0013-invoicing.md)).
 `payments → common` : chaque module vendeur implémente son port `PayableOrders` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
-`subscriptions → payments, invoicing, cards, profiles, design, memberships, analytics, organizations, authorization, identity, mailing, common` :
+`subscriptions → payments, invoicing, cards, profiles, design, memberships, analytics, organizations, authorization, identity, notifications, common` :
 il implémente les ports de limites déclarés par ces modules, qui n'en dépendent pas ([ADR 0012](docs/adr/0012-subscriptions.md)).
-`physicalcards → payments, invoicing, cards, authorization, identity, mailing, common` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
+`physicalcards → payments, invoicing, cards, authorization, identity, notifications, common` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
 `nfc → physicalcards, cards, authorization, common` ([ADR 0015](docs/adr/0015-nfc.md)).
+`notifications → mailing, identity, authorization, common` : les modules qui notifient (authentication, memberships,
+cards, contacts, subscriptions, physicalcards) en dépendent, jamais l'inverse ([ADR 0016](docs/adr/0016-notifications.md)).
 Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs/adr/0009-business-organizations.md)).
 
 ## API (v1)
@@ -237,6 +241,13 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | GET | `/api/v1/nfc/chips[?organizationId=&digitalCardId=]` · `/{id}` | Mes puces ou celles de l'organisation (`ORGANIZATION_CARDS_MANAGE`) · détail et historique |
 | POST | `/api/v1/nfc/chips/{id}/deactivate` | Désactiver une puce perdue, volée ou endommagée |
 | POST · GET | `/api/v1/platform/nfc/chips` · `?uid=` | Atelier : associer ou remplacer la puce d'une carte physique · rechercher par UID (SUPER_ADMIN) |
+
+### Notifications (administration) — [ADR 0016](docs/adr/0016-notifications.md)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/platform/notifications[?status=&category=&recipient=]` | Journal des notifications (SUPER_ADMIN) |
+| GET · POST | `/api/v1/platform/notifications/{id}` · `/{id}/retry` | Détail (contenu s'il n'est pas effacé, tentatives) · relancer une notification abandonnée |
 
 ### Accès public (sans authentification)
 

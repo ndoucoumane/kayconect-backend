@@ -24,6 +24,11 @@ class ManualPaymentProvider implements PaymentProvider {
     }
 
     @Override
+    public boolean requiresManualConfirmation() {
+        return true;
+    }
+
+    @Override
     public PaymentInstructions initiate(PaymentRequest request) {
         String text = properties.manualInstructions()
                 .replace("{reference}", request.reference())

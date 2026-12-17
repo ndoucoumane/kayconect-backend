@@ -2,28 +2,36 @@ package com.kayconect.authentication.infrastructure;
 
 import com.kayconect.authentication.application.AccountEmail;
 import com.kayconect.authentication.application.AccountEmailSender;
-import com.kayconect.mailing.MailMessage;
-import com.kayconect.mailing.Mailer;
+import com.kayconect.notifications.NotificationCategory;
+import com.kayconect.notifications.NotificationRequest;
+import com.kayconect.notifications.NotificationService;
 import org.springframework.stereotype.Component;
 
 /**
- * Rédaction (texte brut, français) et envoi des emails de compte via le module Mailing.
+ * Rédaction (texte brut, français) des emails de compte, envoyés par le module Notifications. Les liens à
+ * usage unique (vérification, réinitialisation) rendent la notification sensible : son contenu est effacé
+ * dès qu'elle est délivrée.
  */
 @Component
-public class SmtpAccountEmailSender implements AccountEmailSender {
+public class NotificationAccountEmailSender implements AccountEmailSender {
 
-    private final Mailer mailer;
+    private final NotificationService notificationService;
 
-    public SmtpAccountEmailSender(Mailer mailer) {
-        this.mailer = mailer;
+    public NotificationAccountEmailSender(NotificationService notificationService) {
+        this.notificationService = notificationService;
     }
 
     @Override
     public void send(AccountEmail email) {
-        mailer.send(new MailMessage(email.recipient(), subject(email.type()), body(email)));
+        NotificationRequest request = NotificationRequest.emailTo(NotificationCategory.ACCOUNT, email.type().name(),
+                email.recipient(), subject(email.type()), body(email));
+        notificationService.enqueue(switch (email.type()) {
+            case EMAIL_VERIFICATION, PASSWORD_RESET -> request.asSensitive();
+            case ACCOUNT_ALREADY_EXISTS, PASSWORD_CHANGED -> request;
+        });
     }
 
-    static String subject(AccountEmail.Type type) {
+    public static String subject(AccountEmail.Type type) {
         return switch (type) {
             case EMAIL_VERIFICATION -> "KayConect — Confirmez votre adresse email";
             case PASSWORD_RESET -> "KayConect — Réinitialisation de votre mot de passe";
@@ -32,7 +40,7 @@ public class SmtpAccountEmailSender implements AccountEmailSender {
         };
     }
 
-    static String body(AccountEmail email) {
+    public static String body(AccountEmail email) {
         String greeting = "Bonjour " + email.firstName() + ",\n\n";
         String signature = "\n\nL'équipe KayConect\nLe contact devient connexion.";
         String content = switch (email.type()) {

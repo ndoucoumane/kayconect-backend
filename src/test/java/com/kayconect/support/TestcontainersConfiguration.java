@@ -1,5 +1,6 @@
 package com.kayconect.support;
 
+import com.kayconect.authentication.infrastructure.NotificationAccountEmailSender;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -61,7 +62,7 @@ public class TestcontainersConfiguration {
 
     @Bean
     @Primary
-    CapturingAccountEmailSender capturingAccountEmailSender() {
-        return new CapturingAccountEmailSender();
+    CapturingAccountEmailSender capturingAccountEmailSender(NotificationAccountEmailSender accountEmailSender) {
+        return new CapturingAccountEmailSender(accountEmailSender);
     }
 }

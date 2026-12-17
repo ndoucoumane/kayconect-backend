@@ -49,6 +49,7 @@ public class MemberManagementService {
     private final UserService userService;
     private final UnitService unitService;
     private final ApplicationEventPublisher eventPublisher;
+    private final MembershipNotifications notifications;
 
     MemberManagementService(
             MembershipRepository membershipRepository,
@@ -56,8 +57,10 @@ public class MemberManagementService {
             AuthorizationService authorizationService,
             UserService userService,
             UnitService unitService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            MembershipNotifications notifications) {
         this.membershipRepository = membershipRepository;
+        this.notifications = notifications;
         this.membershipUnitRepository = membershipUnitRepository;
         this.authorizationService = authorizationService;
         this.userService = userService;
@@ -104,7 +107,7 @@ public class MemberManagementService {
         if (membership.isOwner()) {
             authorizationService.requirePermission(context, Permission.MEMBER_MANAGE_OWNERS);
         }
-        end(membership);
+        end(membership, false);
     }
 
     /** Départ volontaire de l'utilisateur courant (impossible pour le dernier propriétaire). */
@@ -114,10 +117,13 @@ public class MemberManagementService {
         Membership membership = membershipRepository
                 .findByOrganizationIdAndUserIdAndStatus(organizationId, context.userId(), MembershipStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("MEMBERSHIP_NOT_FOUND", "Membre introuvable."));
-        end(membership);
+        end(membership, true);
     }
 
-    private void end(Membership membership) {
+    /**
+     * @param voluntary départ du collaborateur, sinon retrait par un administrateur
+     */
+    private void end(Membership membership, boolean voluntary) {
         if (membership.isOwner()) {
             ensureAnotherOwnerRemains(membership.getOrganizationId());
         }
@@ -126,6 +132,7 @@ public class MemberManagementService {
         membershipUnitRepository.deleteByMembershipId(membership.getId());
         eventPublisher.publishEvent(
                 new MembershipEnded(membership.getOrganizationId(), membership.getUserId(), membership.getId()));
+        notifications.memberLeft(membership, voluntary);
     }
 
     private Membership findActiveMembership(UUID organizationId, UUID membershipId) {

@@ -127,6 +127,15 @@ kayconect:
   nfc:
     # Délai pour écrire la puce puis confirmer l'association.
     session-ttl: 10m
+  notifications:
+    # Délais avant chaque nouvelle tentative de livraison ; au-delà, la notification est abandonnée.
+    retry-delays: 1m,5m,30m,2h
+    retry-cron: "30 * * * * *"
+    # Boîte d'exploitation KayConect (paiements à confirmer, commandes à fabriquer) ; vide : aucune.
+    ops-email: ${KAYCONECT_OPS_EMAIL:}
+    # Contenu des notifications délivrées conservé 90 jours (objet et métadonnées conservés).
+    content-retention: 90d
+    purge-cron: "0 15 3 * * *"
   invoicing:
     # Numéros {prefix}-{année}-{séquence} ; mentions du vendeur reprises sur chaque facture.
     number-prefix: KC

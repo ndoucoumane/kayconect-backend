@@ -62,6 +62,7 @@ public class InvitationService {
     private final InvitationProperties properties;
     private final Clock clock;
     private final String frontendBaseUrl;
+    private final MembershipNotifications notifications;
 
     InvitationService(
             InvitationRepository invitationRepository,
@@ -73,8 +74,10 @@ public class InvitationService {
             ApplicationEventPublisher eventPublisher,
             InvitationProperties properties,
             Clock clock,
-            @Value("${kayconect.frontend.base-url}") String frontendBaseUrl) {
+            @Value("${kayconect.frontend.base-url}") String frontendBaseUrl,
+            MembershipNotifications notifications) {
         this.invitationRepository = invitationRepository;
+        this.notifications = notifications;
         this.membershipRepository = membershipRepository;
         this.authorizationService = authorizationService;
         this.userService = userService;
@@ -192,6 +195,7 @@ public class InvitationService {
         }
         invitation.accept(user.id(), now);
         membershipRepository.saveAndFlush(new Membership(invitation.getOrganizationId(), user.id(), invitation.getRole()));
+        notifications.invitationAccepted(invitation, user);
         return views(List.of(invitationRepository.saveAndFlush(invitation)), user).get(0);
     }
 
@@ -200,6 +204,7 @@ public class InvitationService {
         UserSummary user = currentUser();
         Invitation invitation = addressedTo(invitationId, user);
         invitation.decline(now());
+        notifications.invitationDeclined(invitation);
         return views(List.of(invitationRepository.saveAndFlush(invitation)), user).get(0);
     }
 

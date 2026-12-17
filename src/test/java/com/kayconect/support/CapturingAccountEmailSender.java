@@ -7,15 +7,22 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Remplace l'envoi SMTP dans les tests d'intégration : les emails sont conservés en mémoire.
+ * Conserve en mémoire les emails de compte (avec leur lien d'action) avant de les transmettre au
+ * véritable émetteur : ils passent ensuite par les notifications, comme en production.
  */
 public class CapturingAccountEmailSender implements AccountEmailSender {
 
     private final List<AccountEmail> sent = new CopyOnWriteArrayList<>();
+    private final AccountEmailSender delegate;
+
+    public CapturingAccountEmailSender(AccountEmailSender delegate) {
+        this.delegate = delegate;
+    }
 
     @Override
     public void send(AccountEmail email) {
         sent.add(email);
+        delegate.send(email);
     }
 
     public List<AccountEmail> sentTo(String recipient) {

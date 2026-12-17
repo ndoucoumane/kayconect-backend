@@ -190,6 +190,9 @@ public class SubscriptionService {
         payment.initiatedWith(provider.name(), instructions.text());
         paymentRepository.saveAndFlush(payment);
         eventPublisher.publishEvent(mails.paymentInstructions(payment, plan));
+        if (provider.requiresManualConfirmation()) {
+            eventPublisher.publishEvent(mails.manualPaymentPending(payment, plan));
+        }
         return view(payment, now);
     }
 

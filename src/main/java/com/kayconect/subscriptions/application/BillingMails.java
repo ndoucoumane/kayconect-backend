@@ -34,7 +34,7 @@ class BillingMails {
     }
 
     BillingMail paymentInstructions(Payment payment, Plan plan) {
-        return new BillingMail(payment.getRequestedBy(), "KayConect — Commande " + payment.getReference(),
+        return new BillingMail("PAYMENT_INSTRUCTIONS", payment.getRequestedBy(), "KayConect — Commande " + payment.getReference(),
                 "Bonjour,\n\nVotre commande de l'offre « " + plan.getName() + " »" + holder(payment.subject())
                         + " est enregistrée sous la référence " + payment.getReference() + ".\n\n"
                         + "Montant à régler : " + Amounts.format(payment.getAmount()) + " " + payment.getCurrency()
@@ -42,8 +42,17 @@ class BillingMails {
                         + payment.getInstructions() + SIGNATURE);
     }
 
+    /** Règlement manuel attendu : l'exploitation devra le constater à réception. */
+    OperationsMail manualPaymentPending(Payment payment, Plan plan) {
+        return new OperationsMail("MANUAL_PAYMENT_PENDING", "KayConect — Règlement attendu " + payment.getReference(),
+                "Commande d'abonnement « " + plan.getName() + " »" + holder(payment.subject()) + " : "
+                        + Amounts.format(payment.getAmount()) + " " + payment.getCurrency() + ", référence "
+                        + payment.getReference() + ", à régler avant le " + DATE.format(payment.getExpiresAt())
+                        + ".\n\nÀ confirmer dans l'administration dès réception du règlement.");
+    }
+
     BillingMail activated(Subscription subscription, Plan plan) {
-        return new BillingMail(subscription.getBillingUserId(), "KayConect — Offre " + plan.getName() + " activée",
+        return new BillingMail("SUBSCRIPTION_ACTIVATED", subscription.getBillingUserId(), "KayConect — Offre " + plan.getName() + " activée",
                 "Bonjour,\n\nVotre paiement a bien été reçu : l'offre « " + plan.getName() + " »"
                         + holder(subscription.subject()) + " est active jusqu'au "
                         + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\nMerci de votre confiance." + SIGNATURE);
@@ -51,13 +60,13 @@ class BillingMails {
 
     BillingMail renewalReminder(Subscription subscription, Plan plan) {
         if (subscription.isTrial()) {
-            return new BillingMail(subscription.getBillingUserId(), "KayConect — Votre essai se termine bientôt",
+            return new BillingMail("TRIAL_ENDING", subscription.getBillingUserId(), "KayConect — Votre essai se termine bientôt",
                     "Bonjour,\n\nL'essai gratuit de l'offre « " + plan.getName() + " »" + holder(subscription.subject())
                             + " se termine le " + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\n"
                             + "Pour conserver ses avantages, souscrivez-la :\n\n" + billingUrl(subscription.subject())
                             + SIGNATURE);
         }
-        return new BillingMail(subscription.getBillingUserId(), "KayConect — Votre offre arrive à échéance",
+        return new BillingMail("RENEWAL_REMINDER", subscription.getBillingUserId(), "KayConect — Votre offre arrive à échéance",
                 "Bonjour,\n\nL'offre « " + plan.getName() + " »" + holder(subscription.subject())
                         + " arrive à échéance le " + DATE.format(subscription.getCurrentPeriodEnd()) + ".\n\n"
                         + "Pour la renouveler, ouvrez :\n\n" + billingUrl(subscription.subject()) + SIGNATURE);
@@ -65,7 +74,8 @@ class BillingMails {
 
     BillingMail ended(Subscription subscription, Plan plan) {
         String what = subscription.isTrial() ? "L'essai gratuit de l'offre « " : "L'offre « ";
-        return new BillingMail(subscription.getBillingUserId(),
+        return new BillingMail(subscription.isTrial() ? "TRIAL_ENDED" : "SUBSCRIPTION_ENDED",
+                subscription.getBillingUserId(),
                 (subscription.isTrial() ? "KayConect — Fin de votre essai " : "KayConect — Fin de votre offre ")
                         + plan.getName(),
                 "Bonjour,\n\n" + what + plan.getName() + " »" + holder(subscription.subject())

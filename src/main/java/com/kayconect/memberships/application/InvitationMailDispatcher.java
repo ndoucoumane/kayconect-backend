@@ -1,41 +1,36 @@
 package com.kayconect.memberships.application;
 
 import com.kayconect.authorization.OrganizationRole;
-import com.kayconect.mailing.MailMessage;
-import com.kayconect.mailing.Mailer;
+import com.kayconect.notifications.NotificationCategory;
+import com.kayconect.notifications.NotificationRequest;
+import com.kayconect.notifications.NotificationService;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Envoie les invitations après validation de la transaction. Un échec d'envoi est journalisé sans
- * le lien (à usage unique) ; l'administrateur peut renvoyer l'invitation.
+ * Transmet les invitations aux notifications dans la transaction de l'opération. Le lien est à usage
+ * unique : la notification est sensible (contenu effacé une fois délivré) ; l'administrateur peut
+ * renvoyer l'invitation.
  */
 @Component
 class InvitationMailDispatcher {
 
-    private static final Logger log = LoggerFactory.getLogger(InvitationMailDispatcher.class);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH)
             .withZone(ZoneId.of("UTC"));
 
-    private final Mailer mailer;
+    private final NotificationService notificationService;
 
-    InvitationMailDispatcher(Mailer mailer) {
-        this.mailer = mailer;
+    InvitationMailDispatcher(NotificationService notificationService) {
+        this.notificationService = notificationService;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @EventListener
     void dispatch(InvitationMail mail) {
-        try {
-            mailer.send(new MailMessage(mail.to(), "KayConect — Invitation à rejoindre " + mail.organizationName(), body(mail)));
-        } catch (RuntimeException ex) {
-            log.error("Failed to send invitation email", ex);
-        }
+        notificationService.enqueue(NotificationRequest.emailTo(NotificationCategory.INVITATION, "INVITATION", mail.to(),
+                "KayConect — Invitation à rejoindre " + mail.organizationName(), body(mail)).asSensitive());
     }
 
     static String body(InvitationMail mail) {
@@ -48,7 +43,7 @@ class InvitationMailDispatcher {
                 + "L'équipe KayConect\nLe contact devient connexion.";
     }
 
-    private static String roleLabel(OrganizationRole role) {
+    static String roleLabel(OrganizationRole role) {
         return switch (role) {
             case ORGANIZATION_OWNER -> "propriétaire";
             case ORGANIZATION_ADMIN -> "administrateur";
