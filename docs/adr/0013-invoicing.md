@@ -24,6 +24,6 @@ et du client, document téléchargeable.
 
 ## Conséquences
 
-- Une correction passera par un avoir (facture négative liée), jamais par une modification : lot 15.
+- Une correction passe par un avoir (`AV-AAAA-NNNNNN`, séquence propre), jamais par une modification ([ADR 0017](0017-administration-audit.md)).
 - Le stockage du PDF n'est pas transactionnel : un échec est journalisé et le document est régénéré au
   téléchargement.

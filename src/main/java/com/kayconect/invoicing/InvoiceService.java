@@ -4,7 +4,9 @@ import com.kayconect.identity.UserService;
 import com.kayconect.identity.UserSummary;
 import com.kayconect.invoicing.application.InvoiceIssued;
 import com.kayconect.invoicing.application.InvoiceProperties;
+import com.kayconect.common.exception.BusinessRuleException;
 import com.kayconect.invoicing.domain.Invoice;
+import com.kayconect.invoicing.domain.InvoiceKind;
 import com.kayconect.invoicing.domain.InvoiceLine;
 import com.kayconect.invoicing.domain.InvoiceParty;
 import com.kayconect.invoicing.infrastructure.InvoiceRepository;
@@ -61,7 +63,8 @@ public class InvoiceService {
         }
         Instant issuedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
         int year = issuedAt.atZone(ZoneOffset.UTC).getYear();
-        String number = "%s-%d-%06d".formatted(properties.numberPrefix(), year, invoiceRepository.nextNumber(year));
+        String number = "%s-%d-%06d".formatted(properties.numberPrefix(), year,
+                invoiceRepository.nextNumber(InvoiceKind.INVOICE.name(), year));
         Invoice invoice = invoiceRepository.saveAndFlush(new Invoice(number, issuedAt, draft.sourceType(),
                 draft.sourceId(), draft.userId(), draft.organizationId(), seller(), customer(draft), draft.currency(),
                 properties.taxLabel(), properties.taxRateBasisPoints(),
@@ -70,6 +73,38 @@ public class InvoiceService {
                         .toList()));
         eventPublisher.publishEvent(new InvoiceIssued(invoice.getId()));
         return new IssuedInvoice(invoice.getId(), invoice.getNumber());
+    }
+
+    /**
+     * Émet un avoir sur une facture, dans la transaction de l'appelant. Idempotent par remboursement ;
+     * le total des avoirs d'une facture ne dépasse jamais son montant.
+     *
+     * @throws BusinessRuleException montant supérieur au reste à créditer
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public IssuedInvoice issueCreditNote(CreditNoteDraft draft) {
+        Optional<Invoice> existing = invoiceRepository.findBySourceTypeAndSourceId(draft.sourceType(), draft.sourceId());
+        if (existing.isPresent()) {
+            return new IssuedInvoice(existing.get().getId(), existing.get().getNumber());
+        }
+        Invoice credited = invoiceRepository.findLockedById(draft.creditedInvoiceId())
+                .filter(invoice -> !invoice.isCreditNote())
+                .orElseThrow(() -> new IllegalArgumentException("Unknown invoice " + draft.creditedInvoiceId()));
+        long amount = draft.lines().stream().mapToLong(InvoiceDraft.Line::amount).reduce(0, Math::addExact);
+        if (invoiceRepository.sumCredited(credited.getId()) + amount > credited.getTotalAmount()) {
+            throw new BusinessRuleException("CREDIT_EXCEEDS_INVOICE",
+                    "Le remboursement dépasse le montant restant de la facture " + credited.getNumber() + ".");
+        }
+        Instant issuedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        int year = issuedAt.atZone(ZoneOffset.UTC).getYear();
+        String number = "%s-%d-%06d".formatted(properties.creditNotePrefix(), year,
+                invoiceRepository.nextNumber(InvoiceKind.CREDIT_NOTE.name(), year));
+        Invoice note = invoiceRepository.saveAndFlush(Invoice.creditNote(number, issuedAt, draft.sourceType(),
+                draft.sourceId(), credited, draft.lines().stream()
+                        .map(line -> new InvoiceLine(line.description(), line.quantity(), line.unitAmount()))
+                        .toList()));
+        eventPublisher.publishEvent(new InvoiceIssued(note.getId()));
+        return new IssuedInvoice(note.getId(), note.getNumber());
     }
 
     public Optional<IssuedInvoice> findBySource(String sourceType, UUID sourceId) {

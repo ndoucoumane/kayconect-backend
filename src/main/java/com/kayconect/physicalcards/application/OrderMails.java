@@ -63,6 +63,14 @@ class OrderMails {
                         + followUp(order) + SIGNATURE);
     }
 
+    OrderMail refunded(CardOrder order) {
+        return new OrderMail("ORDER_REFUNDED", order.getRequestedBy(),
+                "KayConect — Commande " + order.getReference() + " remboursée",
+                "Bonjour,\n\nVotre commande " + order.getReference() + " a été annulée et remboursée ("
+                        + Amounts.format(order.getTotalAmount()) + " " + order.getCurrency()
+                        + "). L'avoir correspondant est disponible dans vos factures." + followUp(order) + SIGNATURE);
+    }
+
     OrderMail shipped(CardOrder order) {
         String tracking = order.getTrackingNumber() == null ? "" : " (numéro de suivi : " + order.getTrackingNumber() + ")";
         return new OrderMail("ORDER_SHIPPED", order.getRequestedBy(), "KayConect — Commande " + order.getReference() + " expédiée",

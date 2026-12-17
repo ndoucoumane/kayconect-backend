@@ -96,6 +96,12 @@ class OrderSettlement {
 
     /** Facture : une ligne par support commandé, puis le forfait de livraison. */
     private static InvoiceDraft invoiceDraft(CardOrder order) {
+        return new InvoiceDraft(INVOICE_SOURCE, order.getId(), order.getUserId(), order.getOrganizationId(),
+                order.getCurrency(), invoiceLines(order));
+    }
+
+    /** Lignes facturées d'une commande (reprises par l'avoir de remboursement). */
+    static List<InvoiceDraft.Line> invoiceLines(CardOrder order) {
         List<InvoiceDraft.Line> lines = new ArrayList<>();
         for (CardOrderItem item : order.getItems()) {
             String description = item.getProductName()
@@ -105,7 +111,6 @@ class OrderSettlement {
         if (order.getDeliveryFee() > 0) {
             lines.add(new InvoiceDraft.Line("Livraison — " + order.getDeliveryZoneName(), 1, order.getDeliveryFee()));
         }
-        return new InvoiceDraft(INVOICE_SOURCE, order.getId(), order.getUserId(), order.getOrganizationId(),
-                order.getCurrency(), lines);
+        return lines;
     }
 }

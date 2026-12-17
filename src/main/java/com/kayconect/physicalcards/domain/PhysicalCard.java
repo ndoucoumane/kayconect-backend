@@ -76,6 +76,10 @@ public class PhysicalCard extends AuditableEntity {
         this.status = PhysicalCardStatus.PENDING_DELIVERY;
     }
 
+    public void cancel() {
+        this.status = PhysicalCardStatus.CANCELED;
+    }
+
     public void markDelivered(Instant now) {
         this.status = PhysicalCardStatus.DELIVERED;
         this.deliveredAt = now;

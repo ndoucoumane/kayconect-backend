@@ -62,6 +62,10 @@ public class DigitalCard extends AuditableEntity {
     @Column(name = "archived_at")
     private Instant archivedAt;
 
+    /** Suspension décidée par la plateforme (abus) : le propriétaire ne peut ni publier ni réactiver. */
+    @Column(name = "platform_suspended_at")
+    private Instant platformSuspendedAt;
+
     protected DigitalCard() {
     }
 
@@ -130,6 +134,7 @@ public class DigitalCard extends AuditableEntity {
     }
 
     public void publish(Instant now) {
+        requireNoPlatformSuspension();
         requireStatus(CardStatus.DRAFT, CardStatus.ACTIVE);
         status = CardStatus.ACTIVE;
         publishedAt = now;
@@ -142,9 +147,38 @@ public class DigitalCard extends AuditableEntity {
     }
 
     public void reactivate() {
+        requireNoPlatformSuspension();
         requireStatus(CardStatus.SUSPENDED, CardStatus.ACTIVE);
         status = CardStatus.ACTIVE;
         suspendedAt = null;
+    }
+
+    /** Suspension par la plateforme d'une carte publiée ou déjà suspendue par son propriétaire. */
+    public void suspendByPlatform(Instant now) {
+        if (platformSuspendedAt != null || (status != CardStatus.ACTIVE && status != CardStatus.SUSPENDED)) {
+            throw invalidTransition(CardStatus.SUSPENDED);
+        }
+        if (status == CardStatus.ACTIVE) {
+            suspend(now);
+        }
+        platformSuspendedAt = now;
+    }
+
+    /** Levée de la suspension par la plateforme : la carte est de nouveau publiée. */
+    public void liftPlatformSuspension() {
+        if (platformSuspendedAt == null || status != CardStatus.SUSPENDED) {
+            throw new BusinessRuleException("CARD_NOT_SUSPENDED_BY_PLATFORM",
+                    "Cette carte n'est pas suspendue par l'administration.");
+        }
+        platformSuspendedAt = null;
+        reactivate();
+    }
+
+    private void requireNoPlatformSuspension() {
+        if (platformSuspendedAt != null) {
+            throw new BusinessRuleException("CARD_SUSPENDED_BY_PLATFORM",
+                    "Cette carte a été suspendue par l'administration KayConect.");
+        }
     }
 
     /** Terminal : libère l'alias et retire le statut de carte principale. */
@@ -236,6 +270,10 @@ public class DigitalCard extends AuditableEntity {
 
     public Instant getSuspendedAt() {
         return suspendedAt;
+    }
+
+    public Instant getPlatformSuspendedAt() {
+        return platformSuspendedAt;
     }
 
     public Instant getArchivedAt() {

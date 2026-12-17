@@ -66,4 +66,19 @@ public interface CardRepository extends JpaRepository<DigitalCard, UUID> {
     @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended('cards:' || cast(:ownerId as text), 0))) l",
             nativeQuery = true)
     long lockOwner(@Param("ownerId") UUID ownerId);
+
+    /**
+     * Recherche (administration).
+     *
+     * @param query identifiant public exact ou alias exact, ou {@code null}
+     */
+    @Query("""
+            select c from DigitalCard c
+            where (:query is null or c.publicId = :query or c.alias = :query)
+              and (:status is null or c.status = :status)
+              and (:ownerUserId is null or c.ownerUserId = :ownerUserId)
+              and (:organizationId is null or c.ownerOrganizationId = :organizationId)
+            """)
+    Page<DigitalCard> searchPlatform(@Param("query") String query, @Param("status") CardStatus status,
+            @Param("ownerUserId") UUID ownerUserId, @Param("organizationId") UUID organizationId, Pageable pageable);
 }

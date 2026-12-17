@@ -1,6 +1,7 @@
 package com.kayconect.invoicing.web;
 
 import com.kayconect.invoicing.domain.Invoice;
+import com.kayconect.invoicing.domain.InvoiceKind;
 import com.kayconect.invoicing.domain.InvoiceParty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
@@ -10,6 +11,8 @@ import java.util.UUID;
 public record InvoiceResponse(
         UUID id,
         @Schema(example = "KC-2026-000123") String number,
+        @Schema(description = "INVOICE, ou CREDIT_NOTE (avoir, numéro AV-…)") InvoiceKind kind,
+        @Schema(description = "Avoir : facture créditée") UUID creditedInvoiceId,
         Instant issuedAt,
         @Schema(description = "Opération facturée (ex. SUBSCRIPTION_PAYMENT)") String sourceType,
         UUID sourceId,
@@ -47,7 +50,8 @@ public record InvoiceResponse(
     }
 
     private static InvoiceResponse of(Invoice invoice, List<Line> lines) {
-        return new InvoiceResponse(invoice.getId(), invoice.getNumber(), invoice.getIssuedAt(), invoice.getSourceType(),
+        return new InvoiceResponse(invoice.getId(), invoice.getNumber(), invoice.getKind(),
+                invoice.getCreditedInvoiceId(), invoice.getIssuedAt(), invoice.getSourceType(),
                 invoice.getSourceId(), invoice.getOrganizationId(), Party.from(invoice.getSeller()),
                 Party.from(invoice.getCustomer()), invoice.getCurrency(), invoice.getNetAmount(), invoice.getTaxLabel(),
                 invoice.getTaxRateBasisPoints(), invoice.getTaxAmount(), invoice.getTotalAmount(), lines);

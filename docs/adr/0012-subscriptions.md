@@ -37,6 +37,6 @@ limites fixées par configuration, derrière des ports prévus pour ce lot.
 - Brancher un prestataire en ligne (mobile money, carte) consiste à implémenter `PaymentProvider`
   (`initiate`, `verifyNotification`), sans changer le domaine. Aucun n'est encore livré : seul le
   prestataire manuel est disponible en production ; les tests utilisent un prestataire simulé signé HMAC.
-- Pas de remboursement ni d'avoir : à traiter avec l'administration globale (lot 15).
+- Remboursements et avoirs : [ADR 0017](0017-administration-audit.md).
 - Le changement de tarif ne touche pas les commandes passées ; les nouvelles limites s'appliquent aux
   abonnés en cours dès la modification.

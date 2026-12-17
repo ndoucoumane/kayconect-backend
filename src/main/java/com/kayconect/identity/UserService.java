@@ -7,9 +7,12 @@ import com.kayconect.identity.infrastructure.UserRepository;
 import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -93,6 +96,20 @@ public class UserService {
         User user = findOrThrow(userId);
         user.changePlatformRole(platformRole);
         return toSummary(userRepository.saveAndFlush(user));
+    }
+
+    /**
+     * Recherche (administration) : fragment de l'email, du prénom ou du nom, statut, rôle plateforme.
+     */
+    public Page<UserSummary> search(String query, UserStatus status, PlatformRole platformRole, Pageable pageable) {
+        String fragment = query == null || query.isBlank() ? null : query.strip().toLowerCase(Locale.ROOT);
+        return userRepository.search(fragment, status, platformRole, pageable).map(UserService::toSummary);
+    }
+
+    /** Administrateurs actifs de la plateforme, verrouillés jusqu'à la fin de la transaction. */
+    @Transactional
+    public List<UUID> lockActiveSuperAdmins() {
+        return userRepository.lockActiveSuperAdmins().stream().map(User::getId).toList();
     }
 
     private User findOrThrow(UUID userId) {

@@ -1,6 +1,11 @@
 package com.kayconect.physicalcards.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
+import com.kayconect.common.exception.BusinessRuleException;
+import com.kayconect.invoicing.CreditNoteDraft;
+import com.kayconect.invoicing.InvoiceService;
+import com.kayconect.invoicing.IssuedInvoice;
 import com.kayconect.physicalcards.domain.CardOrder;
 import com.kayconect.physicalcards.domain.CardOrderStatus;
 import com.kayconect.physicalcards.domain.PhysicalCard;
@@ -28,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CardOrderAdminService {
 
+    static final String REFUND_SOURCE = "CARD_ORDER_REFUND";
+
     private final CardOrderRepository orderRepository;
     private final PhysicalCardRepository physicalCardRepository;
     private final CardOrderService orderService;
@@ -36,11 +43,16 @@ public class CardOrderAdminService {
     private final OrderMails mails;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
+    private final InvoiceService invoiceService;
+    private final AuditLog auditLog;
     private final Clock clock;
 
     CardOrderAdminService(CardOrderRepository orderRepository, PhysicalCardRepository physicalCardRepository,
             CardOrderService orderService, OrderSettlement settlement, StockService stockService, OrderMails mails,
-            ApplicationEventPublisher eventPublisher, AuthorizationService authorizationService, Clock clock) {
+            ApplicationEventPublisher eventPublisher, AuthorizationService authorizationService,
+            InvoiceService invoiceService, AuditLog auditLog, Clock clock) {
+        this.invoiceService = invoiceService;
+        this.auditLog = auditLog;
         this.orderRepository = orderRepository;
         this.physicalCardRepository = physicalCardRepository;
         this.orderService = orderService;
@@ -83,6 +95,9 @@ public class CardOrderAdminService {
         CardOrder order = requireOrder(orderId, true);
         Instant now = now();
         settlement.settle(order, now, blankToNull(externalReference), adminId);
+        auditLog.record("CARD_ORDER_PAYMENT_CONFIRMED", "CARD_ORDER", order.getId(), order.getOrganizationId(),
+                AuditLog.details("reference", order.getReference(), "amount", order.getTotalAmount(),
+                        "providerReference", order.getProviderReference()));
         return orderService.details(order, now);
     }
 
@@ -94,7 +109,39 @@ public class CardOrderAdminService {
         Instant now = now();
         order.cancel(now, adminId, blankToNull(reason));
         stockService.release(order);
+        auditLog.record("CARD_ORDER_CANCELED", "CARD_ORDER", order.getId(), order.getOrganizationId(),
+                AuditLog.details("reference", order.getReference(), "reason", blankToNull(reason)));
         return orderService.details(orderRepository.saveAndFlush(order), now);
+    }
+
+    /**
+     * Remboursement d'une commande réglée dont la fabrication n'a pas commencé : avoir sur sa facture,
+     * supports rendus au stock, exemplaires annulés. Le virement de remboursement est effectué hors
+     * plateforme ; sa référence est conservée.
+     */
+    @Transactional
+    public CardOrderDetails refund(UUID orderId, String refundReference, String reason) {
+        UUID adminId = authorizationService.platformContext().userId();
+        CardOrder order = requireOrder(orderId, true);
+        if (order.getInvoiceId() == null) {
+            throw new BusinessRuleException("ORDER_NOT_REFUNDABLE",
+                    "Seule une commande réglée dont la fabrication n'a pas commencé peut être remboursée.");
+        }
+        Instant now = now();
+        IssuedInvoice creditNote = invoiceService.issueCreditNote(new CreditNoteDraft(REFUND_SOURCE, order.getId(),
+                order.getInvoiceId(), OrderSettlement.invoiceLines(order)));
+        order.refund(now, adminId, blankToNull(refundReference), creditNote.id(), blankToNull(reason));
+        orderRepository.saveAndFlush(order);
+        stockService.release(order);
+        List<PhysicalCard> cards = physicalCardRepository.findByOrderIdOrderByItemPositionAscSerialNumberAsc(order.getId());
+        cards.forEach(PhysicalCard::cancel);
+        physicalCardRepository.saveAllAndFlush(cards);
+        eventPublisher.publishEvent(mails.refunded(order));
+        auditLog.record("CARD_ORDER_REFUNDED", "CARD_ORDER", order.getId(), order.getOrganizationId(),
+                AuditLog.details("reference", order.getReference(), "amount", order.getTotalAmount(),
+                        "creditNote", creditNote.number(), "refundReference", order.getRefundReference(),
+                        "reason", blankToNull(reason)));
+        return orderService.details(order, now);
     }
 
     /**
@@ -108,6 +155,9 @@ public class CardOrderAdminService {
         Instant now = now();
         order.advance(target, now, adminId, blankToNull(carrier), blankToNull(trackingNumber), blankToNull(note));
         orderRepository.saveAndFlush(order);
+        auditLog.record("CARD_ORDER_STATUS_CHANGED", "CARD_ORDER", order.getId(), order.getOrganizationId(),
+                AuditLog.details("reference", order.getReference(), "status", target, "carrier", order.getCarrier(),
+                        "trackingNumber", order.getTrackingNumber()));
         switch (target) {
             case SHIPPED -> eventPublisher.publishEvent(mails.shipped(order));
             case READY_FOR_PICKUP -> eventPublisher.publishEvent(mails.readyForPickup(order));

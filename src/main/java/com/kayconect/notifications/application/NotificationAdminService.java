@@ -1,5 +1,6 @@
 package com.kayconect.notifications.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.common.exception.ResourceNotFoundException;
 import com.kayconect.notifications.NotificationCategory;
@@ -32,10 +33,12 @@ public class NotificationAdminService {
     private final AuthorizationService authorizationService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     NotificationAdminService(NotificationRepository notificationRepository,
             NotificationAttemptRepository attemptRepository, AuthorizationService authorizationService,
-            ApplicationEventPublisher eventPublisher, Clock clock) {
+            ApplicationEventPublisher eventPublisher, Clock clock, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.notificationRepository = notificationRepository;
         this.attemptRepository = attemptRepository;
         this.authorizationService = authorizationService;
@@ -64,6 +67,8 @@ public class NotificationAdminService {
         Notification notification = requireNotification(notificationId);
         notification.retry(clock.instant().truncatedTo(ChronoUnit.MICROS));
         notificationRepository.saveAndFlush(notification);
+        auditLog.record("NOTIFICATION_RETRIED", "NOTIFICATION", notification.getId(), null,
+                AuditLog.details("type", notification.getType(), "recipient", notification.getRecipientAddress()));
         eventPublisher.publishEvent(new NotificationQueued(notification.getId()));
         return details(notification);
     }

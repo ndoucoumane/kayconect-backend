@@ -13,5 +13,6 @@ public enum CardOrderStatus {
     READY_FOR_PICKUP,
     DELIVERED,
     CANCELED,
-    EXPIRED
+    EXPIRED,
+    REFUNDED
 }

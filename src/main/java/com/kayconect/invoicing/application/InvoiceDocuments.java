@@ -51,7 +51,10 @@ class InvoiceDocuments {
     }
 
     private byte[] renderAndStore(Invoice invoice) {
-        byte[] pdf = renderer.render(invoice);
+        String creditedNumber = invoice.isCreditNote()
+                ? invoiceRepository.findById(invoice.getCreditedInvoiceId()).map(Invoice::getNumber).orElseThrow()
+                : null;
+        byte[] pdf = renderer.render(invoice, creditedNumber);
         storage.put(key(invoice), pdf, "application/pdf", "attachment; filename=\"" + invoice.getNumber() + ".pdf\"");
         return pdf;
     }

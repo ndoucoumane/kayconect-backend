@@ -198,9 +198,11 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
         insertUser(userId, "db-" + userId + "@kayconect.test");
         UUID invoiceId = UUID.randomUUID();
         jdbcTemplate.update("""
-                insert into invoices (id, number, issued_at, source_type, source_id, user_id, seller_name, customer_name,
-                    currency, tax_label, tax_rate_bp, net_amount, tax_amount, total_amount, created_at, updated_at, version)
-                values (?, ?, now(), 'TEST', ?, ?, 'KayConect', 'Awa Diop', 'XOF', 'TVA', 0, 3000, 0, 3000, now(), now(), 0)
+                insert into invoices (id, number, kind, issued_at, source_type, source_id, user_id, seller_name,
+                    customer_name, currency, tax_label, tax_rate_bp, net_amount, tax_amount, total_amount, created_at,
+                    updated_at, version)
+                values (?, ?, 'INVOICE', now(), 'TEST', ?, ?, 'KayConect', 'Awa Diop', 'XOF', 'TVA', 0, 3000, 0, 3000,
+                    now(), now(), 0)
                 """, invoiceId, "DB-" + invoiceId.toString().substring(0, 8), UUID.randomUUID(), userId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("update invoices set total_amount = 1 where id = ?", invoiceId))
@@ -208,9 +210,11 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> jdbcTemplate.update("delete from invoices where id = ?", invoiceId))
                 .isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                insert into invoices (id, number, issued_at, source_type, source_id, user_id, seller_name, customer_name,
-                    currency, tax_label, tax_rate_bp, net_amount, tax_amount, total_amount, created_at, updated_at, version)
-                values (?, ?, now(), 'TEST', ?, ?, 'KayConect', 'Awa Diop', 'XOF', 'TVA', 1800, 3000, 0, 3500, now(), now(), 0)
+                insert into invoices (id, number, kind, issued_at, source_type, source_id, user_id, seller_name,
+                    customer_name, currency, tax_label, tax_rate_bp, net_amount, tax_amount, total_amount, created_at,
+                    updated_at, version)
+                values (?, ?, 'INVOICE', now(), 'TEST', ?, ?, 'KayConect', 'Awa Diop', 'XOF', 'TVA', 1800, 3000, 0, 3500,
+                    now(), now(), 0)
                 """, UUID.randomUUID(), "DB-" + UUID.randomUUID().toString().substring(0, 8), UUID.randomUUID(), userId))
                 .as("total = HT + taxe").isInstanceOf(DataIntegrityViolationException.class);
     }

@@ -1,5 +1,6 @@
 package com.kayconect.memberships.application;
 
+import com.kayconect.audit.AuditLog;
 import com.kayconect.authorization.AuthorizationService;
 import com.kayconect.authorization.OrganizationRole;
 import com.kayconect.authorization.Permission;
@@ -50,6 +51,7 @@ public class MemberManagementService {
     private final UnitService unitService;
     private final ApplicationEventPublisher eventPublisher;
     private final MembershipNotifications notifications;
+    private final AuditLog auditLog;
 
     MemberManagementService(
             MembershipRepository membershipRepository,
@@ -58,7 +60,8 @@ public class MemberManagementService {
             UserService userService,
             UnitService unitService,
             ApplicationEventPublisher eventPublisher,
-            MembershipNotifications notifications) {
+            MembershipNotifications notifications, AuditLog auditLog) {
+        this.auditLog = auditLog;
         this.membershipRepository = membershipRepository;
         this.notifications = notifications;
         this.membershipUnitRepository = membershipUnitRepository;
@@ -94,8 +97,11 @@ public class MemberManagementService {
             if (membership.isOwner()) {
                 ensureAnotherOwnerRemains(organizationId);
             }
+            OrganizationRole previousRole = membership.getRole();
             membership.changeRole(newRole);
             membershipRepository.saveAndFlush(membership);
+            auditLog.record("MEMBER_ROLE_CHANGED", "MEMBERSHIP", membership.getId(), organizationId,
+                    AuditLog.details("userId", membership.getUserId(), "from", previousRole, "to", newRole));
         }
         return details(membership);
     }
@@ -133,6 +139,9 @@ public class MemberManagementService {
         eventPublisher.publishEvent(
                 new MembershipEnded(membership.getOrganizationId(), membership.getUserId(), membership.getId()));
         notifications.memberLeft(membership, voluntary);
+        auditLog.record(voluntary ? "MEMBER_LEFT" : "MEMBER_REMOVED", "MEMBERSHIP", membership.getId(),
+                membership.getOrganizationId(), AuditLog.details("userId", membership.getUserId(), "role",
+                        membership.getRole()));
     }
 
     private Membership findActiveMembership(UUID organizationId, UUID membershipId) {

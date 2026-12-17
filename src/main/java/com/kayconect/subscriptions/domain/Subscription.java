@@ -149,6 +149,26 @@ public class Subscription extends AuditableEntity {
         this.expiryNotifiedAt = null;
     }
 
+    /**
+     * Retire la dernière période payée (remboursement) : les droits reviennent à l'échéance précédente
+     * pour un renouvellement non commencé, sinon prennent fin aussitôt, sans délai de grâce.
+     *
+     * @param periodStart début de la période remboursée ; sa fin doit être l'échéance actuelle
+     */
+    public void revokeLastPeriod(Instant periodStart, Instant periodEnd, long price, Instant now) {
+        if (!periodEnd.equals(currentPeriodEnd)) {
+            throw new BusinessRuleException("REFUND_NOT_LAST_PERIOD",
+                    "Seule la dernière période payée de l'abonnement peut être remboursée.");
+        }
+        if (periodStart.isAfter(now)) {
+            this.currentPeriodEnd = periodStart;
+        } else {
+            this.currentPeriodEnd = now;
+            this.cancelAtPeriodEnd = true;
+        }
+        this.periodPrice = Math.max(0, periodPrice - price);
+    }
+
     /** Résiliation à échéance : les droits restent acquis jusqu'à la fin de la période payée. */
     public void cancelAtPeriodEnd(Instant now, Duration gracePeriod) {
         if (statusAt(now, gracePeriod) != SubscriptionStatus.ACTIVE) {

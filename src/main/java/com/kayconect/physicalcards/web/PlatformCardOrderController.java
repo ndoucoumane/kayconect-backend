@@ -68,6 +68,16 @@ public class PlatformCardOrderController {
                 request == null ? null : request.reason()));
     }
 
+    @PostMapping("/{orderId}/refund")
+    @Operation(summary = "Rembourser une commande réglée", description = "Avant fabrication (statut PAID) : avoir sur la "
+            + "facture, supports rendus au stock, exemplaires annulés, client prévenu.")
+    @ApiResponse(responseCode = "404", description = "Commande introuvable")
+    @ApiResponse(responseCode = "422", description = "Commande non réglée ou déjà en fabrication")
+    CardOrderResponse refund(@PathVariable UUID orderId, @Valid @RequestBody(required = false) RefundOrderRequest request) {
+        return CardOrderResponse.detailForAdministration(adminService.refund(orderId,
+                request == null ? null : request.refundReference(), request == null ? null : request.reason()));
+    }
+
     @PostMapping("/{orderId}/status")
     @Operation(summary = "Faire progresser une commande réglée", description = "PAID → IN_PRODUCTION → SHIPPED "
             + "(livraison, transporteur requis) ou READY_FOR_PICKUP (retrait) → DELIVERED. Le client est prévenu par "

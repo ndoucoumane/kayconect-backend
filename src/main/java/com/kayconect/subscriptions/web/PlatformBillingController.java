@@ -3,7 +3,9 @@ package com.kayconect.subscriptions.web;
 import com.kayconect.common.web.PageResponse;
 import com.kayconect.subscriptions.application.PaymentAdminService;
 import com.kayconect.subscriptions.application.PlanCatalogService;
+import com.kayconect.subscriptions.application.PlatformSubscriptionService;
 import com.kayconect.subscriptions.domain.PaymentStatus;
+import com.kayconect.subscriptions.domain.SubscriptionStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,17 +28,31 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/platform")
-@Tag(name = "Administration — abonnements", description = "Offres et confirmation des paiements (SUPER_ADMIN)")
+@Tag(name = "Administration — abonnements", description = "Offres, abonnements, paiements et remboursements (SUPER_ADMIN)")
 @ApiResponse(responseCode = "401", description = "Non authentifié")
 @ApiResponse(responseCode = "403", description = "Réservé à l'administration KayConect")
 public class PlatformBillingController {
 
     private final PlanCatalogService catalogService;
     private final PaymentAdminService paymentAdminService;
+    private final PlatformSubscriptionService subscriptionService;
 
-    PlatformBillingController(PlanCatalogService catalogService, PaymentAdminService paymentAdminService) {
+    PlatformBillingController(PlanCatalogService catalogService, PaymentAdminService paymentAdminService,
+            PlatformSubscriptionService subscriptionService) {
         this.catalogService = catalogService;
         this.paymentAdminService = paymentAdminService;
+        this.subscriptionService = subscriptionService;
+    }
+
+    @GetMapping("/subscriptions")
+    @Operation(summary = "Rechercher des abonnements", description = "Par offre et statut (déduit des dates), "
+            + "échéances les plus lointaines d'abord.")
+    @ApiResponse(responseCode = "404", description = "Offre inconnue")
+    PageResponse<PlatformSubscriptionResponse> subscriptions(@RequestParam(required = false) String planCode,
+            @RequestParam(required = false) SubscriptionStatus status,
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return PageResponse.from(subscriptionService.search(planCode, status, pageable),
+                PlatformSubscriptionResponse::from);
     }
 
     @GetMapping("/plans")
@@ -79,6 +95,17 @@ public class PlatformBillingController {
     PaymentResponse confirm(@PathVariable UUID paymentId, @Valid @RequestBody(required = false) ConfirmPaymentRequest request) {
         return PaymentResponse.forAdministration(paymentAdminService.confirm(paymentId,
                 request == null ? null : request.providerReference()));
+    }
+
+    @PostMapping("/payments/{paymentId}/refund")
+    @Operation(summary = "Rembourser un paiement réglé", description = "Émet un avoir sur sa facture. Si sa période "
+            + "n'est pas terminée, elle est retirée de l'abonnement (dernière période uniquement) : fin immédiate des "
+            + "droits, ou retour à l'échéance précédente pour un renouvellement non commencé.")
+    @ApiResponse(responseCode = "404", description = "Paiement introuvable")
+    @ApiResponse(responseCode = "422", description = "Paiement non réglé ou non facturé, période qui n'est pas la dernière")
+    PaymentResponse refund(@PathVariable UUID paymentId, @Valid @RequestBody(required = false) RefundRequest request) {
+        return PaymentResponse.forAdministration(paymentAdminService.refund(paymentId,
+                request == null ? null : request.refundReference(), request == null ? null : request.reason()));
     }
 
     @PostMapping("/payments/{paymentId}/cancel")
