@@ -19,7 +19,7 @@ class FlywayMigrationIT extends AbstractIntegrationTest {
         MigrationInfo current = flyway.info().current();
 
         assertThat(current).isNotNull();
-        assertThat(current.getVersion().getVersion()).isEqualTo("16");
+        assertThat(current.getVersion().getVersion()).isEqualTo("17");
         assertThat(current.getState()).isEqualTo(MigrationState.SUCCESS);
     }
 

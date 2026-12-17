@@ -19,6 +19,11 @@ spring:
     properties:
       hibernate:
         jdbc.time_zone: UTC
+        # Collections chargées par lots (prévention du N+1) et écritures groupées.
+        default_batch_fetch_size: 50
+        jdbc.batch_size: 50
+        order_inserts: true
+        order_updates: true
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -136,6 +141,23 @@ kayconect:
     # Contenu des notifications délivrées conservé 90 jours (objet et métadonnées conservés).
     content-retention: 90d
     purge-cron: "0 15 3 * * *"
+  http:
+    # Origines du frontend autorisées (CORS), séparées par des virgules.
+    cors-allowed-origins: ${KAYCONECT_CORS_ALLOWED_ORIGINS:${kayconect.frontend.base-url}}
+    rate-limit:
+      enabled: ${KAYCONECT_RATE_LIMIT_ENABLED:true}
+      # Inscription, connexion, rafraîchissement, mots de passe : par IP.
+      authentication:
+        requests: 20
+        period: 1m
+      # Pages publiques, QR Codes, redirections : par IP.
+      anonymous:
+        requests: 300
+        period: 1m
+      # API authentifiée : par utilisateur.
+      authenticated:
+        requests: 600
+        period: 1m
   invoicing:
     # Numéros {prefix}-{année}-{séquence} ; mentions du vendeur reprises sur chaque facture.
     number-prefix: KC

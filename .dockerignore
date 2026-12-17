@@ -1,0 +1,6 @@
+# Contexte de build minimal : sources, wrapper Maven et pom uniquement.
+*
+!.mvn/
+!mvnw
+!pom.xml
+!src/main/
