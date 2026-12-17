@@ -33,3 +33,7 @@ kayconect:
   auth:
     jwt:
       secret: test-only-jwt-secret-not-for-production-0123456789
+  notifications:
+    ops-email: ops@kayconect.test
+    # Les tests déclenchent eux-mêmes les nouvelles tentatives (NotificationDeliveryService.retryDue).
+    retry-cron: "-"

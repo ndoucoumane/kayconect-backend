@@ -3,7 +3,9 @@ package com.kayconect.subscriptions.application;
 import java.util.UUID;
 
 /**
- * Email lié à l'abonnement, envoyé après validation de la transaction à l'utilisateur désigné.
+ * Email lié à l'abonnement, envoyé à l'utilisateur désigné si la transaction est validée.
+ *
+ * @param type code stable du message, pour le journal des notifications
  */
-record BillingMail(UUID recipientUserId, String subject, String text) {
+record BillingMail(String type, UUID recipientUserId, String subject, String text) {
 }

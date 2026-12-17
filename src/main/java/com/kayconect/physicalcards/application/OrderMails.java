@@ -2,6 +2,7 @@ package com.kayconect.physicalcards.application;
 
 import com.kayconect.common.text.Amounts;
 import com.kayconect.physicalcards.domain.CardOrder;
+import com.kayconect.physicalcards.domain.Fulfillment;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -29,7 +30,7 @@ class OrderMails {
     }
 
     OrderMail placed(CardOrder order) {
-        return new OrderMail(order.getRequestedBy(), "KayConect — Commande " + order.getReference(),
+        return new OrderMail("ORDER_PLACED", order.getRequestedBy(), "KayConect — Commande " + order.getReference(),
                 "Bonjour,\n\nVotre commande de cartes KayConect est enregistrée sous la référence "
                         + order.getReference() + ".\n\nMontant à régler : " + Amounts.format(order.getTotalAmount())
                         + " " + order.getCurrency() + " (avant le " + DATE.format(order.getExpiresAt())
@@ -37,8 +38,26 @@ class OrderMails {
                         + followUp(order) + SIGNATURE);
     }
 
+    /** Règlement manuel attendu : l'exploitation devra le constater à réception. */
+    OperationsMail manualPaymentPending(CardOrder order) {
+        return new OperationsMail("MANUAL_PAYMENT_PENDING", "KayConect — Règlement attendu " + order.getReference(),
+                "Commande de cartes " + order.getReference() + " : " + Amounts.format(order.getTotalAmount()) + " "
+                        + order.getCurrency() + ", à régler avant le " + DATE.format(order.getExpiresAt())
+                        + ".\n\nÀ confirmer dans l'administration dès réception du règlement.");
+    }
+
+    /** Commande réglée : à fabriquer. */
+    OperationsMail toProduce(CardOrder order) {
+        int copies = order.getItems().stream().mapToInt(item -> item.getQuantity()).sum();
+        return new OperationsMail("CARD_ORDER_TO_PRODUCE", "KayConect — Commande " + order.getReference() + " à fabriquer",
+                "La commande " + order.getReference() + " est réglée : " + copies + " carte(s) à fabriquer, "
+                        + (order.getFulfillment() == Fulfillment.DELIVERY
+                                ? "à livrer (" + order.getDeliveryZoneName() + ")."
+                                : "à retirer au point KayConect."));
+    }
+
     OrderMail paid(CardOrder order) {
-        return new OrderMail(order.getRequestedBy(), "KayConect — Paiement reçu pour la commande " + order.getReference(),
+        return new OrderMail("ORDER_PAID", order.getRequestedBy(), "KayConect — Paiement reçu pour la commande " + order.getReference(),
                 "Bonjour,\n\nNous avons bien reçu le règlement de votre commande " + order.getReference()
                         + " : vos cartes vont être fabriquées. La facture est disponible dans votre espace."
                         + followUp(order) + SIGNATURE);
@@ -46,14 +65,14 @@ class OrderMails {
 
     OrderMail shipped(CardOrder order) {
         String tracking = order.getTrackingNumber() == null ? "" : " (numéro de suivi : " + order.getTrackingNumber() + ")";
-        return new OrderMail(order.getRequestedBy(), "KayConect — Commande " + order.getReference() + " expédiée",
+        return new OrderMail("ORDER_SHIPPED", order.getRequestedBy(), "KayConect — Commande " + order.getReference() + " expédiée",
                 "Bonjour,\n\nVotre commande " + order.getReference() + " a été remise à " + order.getCarrier()
                         + tracking + ", pour livraison à " + order.getDelivery().getCity() + "." + followUp(order)
                         + SIGNATURE);
     }
 
     OrderMail readyForPickup(CardOrder order) {
-        return new OrderMail(order.getRequestedBy(), "KayConect — Commande " + order.getReference() + " prête",
+        return new OrderMail("ORDER_READY_FOR_PICKUP", order.getRequestedBy(), "KayConect — Commande " + order.getReference() + " prête",
                 "Bonjour,\n\nVotre commande " + order.getReference() + " est prête. Vous pouvez la retirer à "
                         + "l'adresse suivante, en indiquant sa référence :\n\n" + properties.pickupAddress()
                         + followUp(order) + SIGNATURE);

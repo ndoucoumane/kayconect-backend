@@ -1,5 +1,5 @@
 /**
- * Module Mailing : envoi d'emails transactionnels en texte brut (SMTP). Port minimal partagé par les
- * modules ; le module Notifications (lot 14) y ajoutera journalisation, reprises et autres canaux.
+ * Module Mailing : envoi d'emails en texte brut (SMTP). Utilisé par le canal email du module
+ * Notifications, qui assure journalisation et reprises ; les autres modules passent par Notifications.
  */
 package com.kayconect.mailing;

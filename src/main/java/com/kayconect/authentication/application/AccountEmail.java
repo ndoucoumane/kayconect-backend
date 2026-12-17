@@ -1,8 +1,8 @@
 package com.kayconect.authentication.application;
 
 /**
- * Email transactionnel lié au compte. Publié comme événement et envoyé après validation de la
- * transaction : un échec d'envoi n'annule jamais l'opération métier.
+ * Email transactionnel lié au compte. Publié comme événement dans la transaction de l'opération et
+ * envoyé, avec reprises, seulement si elle est validée.
  *
  * @param actionUrl lien d'action (vérification, réinitialisation, connexion), ou {@code null}
  */

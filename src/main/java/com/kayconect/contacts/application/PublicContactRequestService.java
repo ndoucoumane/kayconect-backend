@@ -13,8 +13,9 @@ import com.kayconect.contacts.domain.LeadStatus;
 import com.kayconect.contacts.infrastructure.ContactRepository;
 import com.kayconect.identity.UserService;
 import com.kayconect.identity.UserSummary;
-import com.kayconect.mailing.MailMessage;
-import com.kayconect.mailing.Mailer;
+import com.kayconect.notifications.NotificationCategory;
+import com.kayconect.notifications.NotificationRequest;
+import com.kayconect.notifications.NotificationService;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
@@ -31,8 +32,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Formulaire public « échanger mes coordonnées » d'une carte active. Le contact est remis au
@@ -52,15 +51,15 @@ public class PublicContactRequestService {
     private final CardDirectory cardDirectory;
     private final ContactRepository contactRepository;
     private final UserService userService;
-    private final Mailer mailer;
+    private final NotificationService notificationService;
     private final SecretKeySpec submitterKey;
 
     PublicContactRequestService(CardDirectory cardDirectory, ContactRepository contactRepository, UserService userService,
-            Mailer mailer, @Value("${kayconect.analytics.visitor-hash-secret}") String secret) {
+            NotificationService notificationService, @Value("${kayconect.analytics.visitor-hash-secret}") String secret) {
         this.cardDirectory = cardDirectory;
         this.contactRepository = contactRepository;
         this.userService = userService;
-        this.mailer = mailer;
+        this.notificationService = notificationService;
         this.submitterKey = new SecretKeySpec(("contact-requests|" + secret).getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 
@@ -88,28 +87,19 @@ public class PublicContactRequestService {
         Contact contact = contactRepository.saveAndFlush(Contact.fromCardForm(collector, card.ownerOrganizationId(),
                 card.id(), details, blankToNull(form.message()), form.marketing(), CONSENT_TEXT_VERSION, submitter, now));
         if (collector != null) {
-            notifyAfterCommit(userService.getUser(collector), contact);
+            notifyCollector(userService.getUser(collector), contact);
         }
     }
 
-    private void notifyAfterCommit(UserSummary recipient, Contact contact) {
+    private void notifyCollector(UserSummary recipient, Contact contact) {
         String fullName = Stream.of(contact.getFirstName(), contact.getLastName())
                 .filter(part -> part != null).collect(Collectors.joining(" "));
         String name = fullName.isEmpty() ? contact.getCompany() : fullName;
-        MailMessage mail = new MailMessage(recipient.email(), "KayConect — Nouveau contact : " + name,
+        notificationService.enqueue(NotificationRequest.emailToUser(NotificationCategory.CONTACT, "NEW_CONTACT",
+                recipient.id(), "KayConect — Nouveau contact : " + name,
                 "Bonjour " + recipient.firstName() + ",\n\n" + name
                         + " vous a laissé ses coordonnées depuis votre carte KayConect.\n"
-                        + "Retrouvez-les dans vos contacts.\n\nL'équipe KayConect\nLe contact devient connexion.");
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    mailer.send(mail);
-                } catch (RuntimeException ex) {
-                    log.error("Failed to send new contact notification", ex);
-                }
-            }
-        });
+                        + "Retrouvez-les dans vos contacts.\n\nL'équipe KayConect\nLe contact devient connexion."));
     }
 
     private String hash(String ipAddress) {

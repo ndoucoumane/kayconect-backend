@@ -18,6 +18,11 @@ public interface PaymentProvider {
 
     PaymentInstructions initiate(PaymentRequest request);
 
+    /** Vrai si l'administration doit constater chaque règlement (aucune notification du prestataire). */
+    default boolean requiresManualConfirmation() {
+        return false;
+    }
+
     /**
      * Vérifie l'authenticité d'une notification (signature) et la traduit.
      *

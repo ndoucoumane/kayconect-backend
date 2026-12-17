@@ -4,6 +4,7 @@ import com.kayconect.authorization.OrganizationRole;
 import com.kayconect.memberships.MembershipStatus;
 import com.kayconect.memberships.domain.Membership;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,9 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
      * Recherche toujours bornée à l'organisation du contexte : un identifiant de membership
      * appartenant à une autre organisation n'est jamais trouvé.
      */
+    List<Membership> findByOrganizationIdAndStatusAndRoleIn(UUID organizationId, MembershipStatus status,
+            Collection<OrganizationRole> roles);
+
     Optional<Membership> findByIdAndOrganizationIdAndStatus(UUID id, UUID organizationId, MembershipStatus status);
 
     /** Membres actifs, filtrés par rôle et/ou par département ou équipe. */

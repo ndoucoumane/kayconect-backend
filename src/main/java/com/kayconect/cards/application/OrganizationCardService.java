@@ -32,9 +32,12 @@ public class OrganizationCardService {
     private final CardService cardService;
     private final AuthorizationService authorizationService;
     private final MembershipService membershipService;
+    private final CardAssignmentNotifications notifications;
 
     OrganizationCardService(CardRepository cardRepository, CardService cardService,
-            AuthorizationService authorizationService, MembershipService membershipService) {
+            AuthorizationService authorizationService, MembershipService membershipService,
+            CardAssignmentNotifications notifications) {
+        this.notifications = notifications;
         this.cardRepository = cardRepository;
         this.cardService = cardService;
         this.authorizationService = authorizationService;
@@ -48,7 +51,7 @@ public class OrganizationCardService {
     @Transactional
     public DigitalCard create(UUID organizationId, UUID profileId, String label, String headline, String alias,
             UUID holderMembershipId) {
-        authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_CARDS_MANAGE);
+        UUID actorId = authorizationService.requirePermission(organizationId, Permission.ORGANIZATION_CARDS_MANAGE).userId();
         cardService.lockOwner(organizationId);
         cardService.requireOrganizationQuota(organizationId);
         DigitalCard card = DigitalCard.ofOrganization(organizationId, profileId, cardService.uniquePublicId(), label, headline);
@@ -59,7 +62,9 @@ public class OrganizationCardService {
         if (holderMembershipId != null) {
             card.assignHolder(requireActiveMember(organizationId, holderMembershipId).userId());
         }
-        return cardRepository.saveAndFlush(card);
+        DigitalCard saved = cardRepository.saveAndFlush(card);
+        notifications.assigned(saved, actorId);
+        return saved;
     }
 
     public Page<DigitalCard> list(UUID organizationId, CardStatus status, UUID holderUserId, Pageable pageable) {
@@ -72,8 +77,13 @@ public class OrganizationCardService {
     @Transactional
     public DigitalCard assign(UUID organizationId, UUID cardId, UUID membershipId) {
         DigitalCard card = requireOrganizationCard(organizationId, cardId);
+        UUID previousHolder = card.getHolderUserId();
         card.assignHolder(requireActiveMember(organizationId, membershipId).userId());
-        return cardRepository.saveAndFlush(card);
+        DigitalCard saved = cardRepository.saveAndFlush(card);
+        if (!saved.getHolderUserId().equals(previousHolder)) {
+            notifications.assigned(saved, authorizationService.personalContext().userId());
+        }
+        return saved;
     }
 
     @Transactional

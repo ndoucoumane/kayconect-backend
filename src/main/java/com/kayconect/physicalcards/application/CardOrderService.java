@@ -139,6 +139,9 @@ public class CardOrderService {
         order.initiatedWith(provider.name(), instructions.text());
         orderRepository.saveAndFlush(order);
         eventPublisher.publishEvent(mails.placed(order));
+        if (provider.requiresManualConfirmation()) {
+            eventPublisher.publishEvent(mails.manualPaymentPending(order));
+        }
         return details(order, now);
     }
 
