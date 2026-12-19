@@ -102,8 +102,8 @@ public class UserService {
      * Recherche (administration) : fragment de l'email, du prénom ou du nom, statut, rôle plateforme.
      */
     public Page<UserSummary> search(String query, UserStatus status, PlatformRole platformRole, Pageable pageable) {
-        String fragment = query == null || query.isBlank() ? null : query.strip().toLowerCase(Locale.ROOT);
-        return userRepository.search(fragment, status, platformRole, pageable).map(UserService::toSummary);
+        String pattern = query == null || query.isBlank() ? null : "%" + query.strip().toLowerCase(Locale.ROOT) + "%";
+        return userRepository.search(pattern, status, platformRole, pageable).map(UserService::toSummary);
     }
 
     /** Administrateurs actifs de la plateforme, verrouillés jusqu'à la fin de la transaction. */

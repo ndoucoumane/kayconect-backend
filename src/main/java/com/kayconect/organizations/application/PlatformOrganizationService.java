@@ -48,8 +48,8 @@ public class PlatformOrganizationService {
         authorizationService.platformContext();
         Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        return organizationRepository.search(query == null || query.isBlank() ? null : query.strip().toLowerCase(Locale.ROOT),
-                status, sorted);
+        String pattern = query == null || query.isBlank() ? null : "%" + query.strip().toLowerCase(Locale.ROOT) + "%";
+        return organizationRepository.search(pattern, status, sorted);
     }
 
     public PlatformOrganization get(UUID organizationId) {

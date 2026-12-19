@@ -1,6 +1,7 @@
 package com.kayconect.administration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -31,6 +32,13 @@ class PlatformAdministrationIT extends PhysicalCardTestSupport {
                         .with(as(admin)))
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(user.id().toString()));
+        mockMvc.perform(get("/api/v1/users/me").with(as(admin))).andExpect(jsonPath("$.platformRole").value("SUPER_ADMIN"));
+        mockMvc.perform(get("/api/v1/users/me").with(as(user))).andExpect(jsonPath("$.platformRole").value("NONE"));
+        mockMvc.perform(get("/api/v1/platform/users").with(as(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(greaterThanOrEqualTo(2)));
+        mockMvc.perform(get("/api/v1/platform/users").param("status", "ACTIVE").with(as(admin)))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/platform/users/{id}/suspend", user.id()).with(as(admin)))
                 .andExpect(status().isOk())
@@ -97,6 +105,9 @@ class PlatformAdministrationIT extends PhysicalCardTestSupport {
         mockMvc.perform(get("/api/v1/platform/organizations").param("status", "SUSPENDED")
                         .param("query", organizationId.toString().substring(0, 4)).with(as(admin)))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/platform/organizations").param("status", "SUSPENDED").with(as(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == '%s')]", organizationId.toString()).exists());
 
         mockMvc.perform(post("/api/v1/platform/organizations/{id}/reactivate", organizationId).with(as(admin)))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));

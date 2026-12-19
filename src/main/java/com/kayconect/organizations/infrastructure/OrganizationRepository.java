@@ -14,14 +14,16 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     boolean existsBySlug(String slug);
 
     /**
-     * @param query fragment (minuscules) du nom, de la raison sociale ou du slug, ou {@code null}
+     * @param pattern motif LIKE en minuscules ({@code %fragment%}) du nom, de la raison sociale ou du slug, ou
+     *                {@code null} ; préparé par l'appelant, car PostgreSQL ne sait pas typer un {@code null}
+     *                passé à {@code concat}
      */
     @Query("""
             select o from Organization o
-            where (:query is null or lower(o.name) like concat('%', :query, '%')
-                   or lower(coalesce(o.legalName, '')) like concat('%', :query, '%') or o.slug like concat('%', :query, '%'))
+            where (:pattern is null or lower(o.name) like :pattern
+                   or lower(coalesce(o.legalName, '')) like :pattern or o.slug like :pattern)
               and (:status is null or o.status = :status)
             """)
-    Page<Organization> search(@Param("query") String query, @Param("status") OrganizationStatus status,
+    Page<Organization> search(@Param("pattern") String pattern, @Param("status") OrganizationStatus status,
             Pageable pageable);
 }

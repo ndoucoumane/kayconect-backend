@@ -25,7 +25,8 @@ class AccountApiIT extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.firstName").value("Awa"))
                 .andExpect(jsonPath("$.locale").value("fr"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                .andExpect(jsonPath("$.platformRole").doesNotExist());
+                // Son propre rôle seulement (affichage de l'administration) ; les routes /platform le revérifient.
+                .andExpect(jsonPath("$.platformRole").value("NONE"));
     }
 
     @Test
