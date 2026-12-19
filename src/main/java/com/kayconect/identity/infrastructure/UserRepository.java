@@ -21,16 +21,18 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByEmail(String normalizedEmail);
 
     /**
-     * @param query fragment (minuscules) de l'email, du prénom ou du nom, ou {@code null}
+     * @param pattern motif LIKE en minuscules ({@code %fragment%}) de l'email, du prénom ou du nom, ou
+     *                {@code null} ; préparé par l'appelant, car PostgreSQL ne sait pas typer un {@code null}
+     *                passé à {@code concat}
      */
     @Query("""
             select u from User u
-            where (:query is null or lower(u.email) like concat('%', :query, '%')
-                   or lower(u.firstName) like concat('%', :query, '%') or lower(u.lastName) like concat('%', :query, '%'))
+            where (:pattern is null or lower(u.email) like :pattern
+                   or lower(u.firstName) like :pattern or lower(u.lastName) like :pattern)
               and (:status is null or u.status = :status)
               and (:platformRole is null or u.platformRole = :platformRole)
             """)
-    Page<User> search(@Param("query") String query, @Param("status") UserStatus status,
+    Page<User> search(@Param("pattern") String pattern, @Param("status") UserStatus status,
             @Param("platformRole") PlatformRole platformRole, Pageable pageable);
 
     /** Verrouille les administrateurs actifs de la plateforme (au moins un doit subsister). */
