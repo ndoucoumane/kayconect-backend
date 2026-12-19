@@ -32,6 +32,8 @@ class PlatformAdministrationIT extends PhysicalCardTestSupport {
                         .with(as(admin)))
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(user.id().toString()));
+        mockMvc.perform(get("/api/v1/users/me").with(as(admin))).andExpect(jsonPath("$.platformRole").value("SUPER_ADMIN"));
+        mockMvc.perform(get("/api/v1/users/me").with(as(user))).andExpect(jsonPath("$.platformRole").value("NONE"));
         mockMvc.perform(get("/api/v1/platform/users").with(as(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(greaterThanOrEqualTo(2)));
