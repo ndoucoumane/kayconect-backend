@@ -22,9 +22,10 @@ echo "backup: $file ($(du -h "$file" | cut -f1))"
 find "$BACKUP_DIR" -name 'elyscard-*.dump*' -mtime +"$LOCAL_DAYS" -delete
 
 if [ -n "${ELYSCARD_BACKUP_S3_ENDPOINT:-}" ]; then
-    mc alias set offsite "$ELYSCARD_BACKUP_S3_ENDPOINT" "$ELYSCARD_BACKUP_S3_ACCESS_KEY" \
-        "$ELYSCARD_BACKUP_S3_SECRET_KEY" > /dev/null
-    mc cp --quiet "$file" "$file.sha256" "offsite/$ELYSCARD_BACKUP_S3_BUCKET/postgres/"
-    mc rm --quiet --recursive --force --older-than "${REMOTE_DAYS}d" "offsite/$ELYSCARD_BACKUP_S3_BUCKET/postgres/" || true
+    # Distant rclone « offsite » : défini dans /etc/backup.env (entrypoint.sh).
+    remote="offsite:$ELYSCARD_BACKUP_S3_BUCKET/postgres"
+    rclone copyto "$file" "$remote/$(basename "$file")"
+    rclone copyto "$file.sha256" "$remote/$(basename "$file").sha256"
+    rclone delete --min-age "${REMOTE_DAYS}d" "$remote" || true
     echo "backup: copied offsite to $ELYSCARD_BACKUP_S3_BUCKET/postgres/"
 fi

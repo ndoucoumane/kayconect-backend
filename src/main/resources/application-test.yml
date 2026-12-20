@@ -22,7 +22,7 @@ logging:
 
 elyscard:
   storage:
-    # Endpoint et identifiants fournis par le conteneur MinIO (TestcontainersConfiguration).
+    # Endpoint et identifiants fournis par le conteneur S3Mock (TestcontainersConfiguration).
     create-bucket-if-missing: true
   analytics:
     visitor-hash-secret: test-only-visitor-hash-secret-not-for-production-01
