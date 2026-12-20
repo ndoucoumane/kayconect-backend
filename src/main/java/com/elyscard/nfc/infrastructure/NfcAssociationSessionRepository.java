@@ -1,0 +1,17 @@
+package com.elyscard.nfc.infrastructure;
+
+import com.elyscard.nfc.domain.NfcAssociationSession;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface NfcAssociationSessionRepository extends JpaRepository<NfcAssociationSession, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from NfcAssociationSession s where s.id = :id")
+    Optional<NfcAssociationSession> findLockedById(@Param("id") UUID id);
+}

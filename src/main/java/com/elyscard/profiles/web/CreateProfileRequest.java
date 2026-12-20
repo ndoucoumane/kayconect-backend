@@ -1,0 +1,42 @@
+package com.elyscard.profiles.web;
+
+import com.elyscard.common.validation.CountryCode;
+import com.elyscard.common.validation.ValidationPatterns;
+import com.elyscard.profiles.application.ProfileCommand;
+import com.elyscard.profiles.domain.ProfileDetails;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.UUID;
+
+public record CreateProfileRequest(
+        @Schema(example = "Awa") @NotBlank @Size(max = 100) String firstName,
+        @Schema(example = "Diop") @NotBlank @Size(max = 100) String lastName,
+        @Schema(example = "Directrice commerciale") @Size(max = 150) String jobTitle,
+        @Schema(example = "Keblink Digital") @Size(max = 150) String companyName,
+        @Schema(example = "Services numériques") @Size(max = 100) String industry,
+        @Size(max = 2000) String bio,
+        @Schema(example = "+221771234567") @Pattern(regexp = ValidationPatterns.E164_PHONE) String phone,
+        @Schema(example = "+221771234567") @Pattern(regexp = ValidationPatterns.E164_PHONE) String whatsapp,
+        @Email @Size(max = 254) String professionalEmail,
+        @Size(max = 255) @Pattern(regexp = ValidationPatterns.HTTP_URL) String website,
+        @Size(max = 255) String addressLine,
+        @Size(max = 100) String city,
+        @Schema(example = "SN") @CountryCode String countryCode,
+        @Schema(description = "Organisation associée (membre actif requis) ; absent = profil personnel")
+        UUID organizationId,
+        @Valid ContactVisibilityPayload contactVisibility,
+        @Schema(description = "Identifiant public ; généré à partir du nom s'il est absent", example = "awa-diop")
+        String slug) {
+
+    ProfileCommand toCommand() {
+        return new ProfileCommand(
+                new ProfileDetails(firstName, lastName, jobTitle, companyName, industry, bio, phone, whatsapp,
+                        professionalEmail, website, addressLine, city, countryCode),
+                organizationId,
+                contactVisibility == null ? null : contactVisibility.toDomain());
+    }
+}

@@ -1,21 +1,21 @@
-# Environnement de développement local KayConnect.
+# Environnement de développement local ElysCard.
 # Usage : cp .env.example .env && docker compose up -d
-name: kayconnect
+name: elyscard
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: kayconnect-postgres
+    container_name: elyscard-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${KAYCONNECT_POSTGRES_DB:-kayconnect}
-      POSTGRES_USER: ${KAYCONNECT_DB_USERNAME:-kayconnect}
-      POSTGRES_PASSWORD: ${KAYCONNECT_DB_PASSWORD:-kayconnect}
+      POSTGRES_DB: ${ELYSCARD_POSTGRES_DB:-elyscard}
+      POSTGRES_USER: ${ELYSCARD_DB_USERNAME:-elyscard}
+      POSTGRES_PASSWORD: ${ELYSCARD_DB_PASSWORD:-elyscard}
       TZ: UTC
     ports:
-      - "127.0.0.1:${KAYCONNECT_POSTGRES_HOST_PORT:-5440}:5432"
+      - "127.0.0.1:${ELYSCARD_POSTGRES_HOST_PORT:-5440}:5432"
     volumes:
-      - kayconnect-postgres-data:/var/lib/postgresql/data
+      - elyscard-postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -24,25 +24,25 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.27
-    container_name: kayconnect-mailpit
+    container_name: elyscard-mailpit
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${KAYCONNECT_MAILPIT_SMTP_PORT:-1026}:1025"
-      - "127.0.0.1:${KAYCONNECT_MAILPIT_UI_PORT:-8026}:8025"
+      - "127.0.0.1:${ELYSCARD_MAILPIT_SMTP_PORT:-1026}:1025"
+      - "127.0.0.1:${ELYSCARD_MAILPIT_UI_PORT:-8026}:8025"
 
   minio:
     image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-    container_name: kayconnect-minio
+    container_name: elyscard-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${KAYCONNECT_STORAGE_ACCESS_KEY:-kayconnect}
-      MINIO_ROOT_PASSWORD: ${KAYCONNECT_STORAGE_SECRET_KEY:-kayconnect-dev-secret}
+      MINIO_ROOT_USER: ${ELYSCARD_STORAGE_ACCESS_KEY:-elyscard}
+      MINIO_ROOT_PASSWORD: ${ELYSCARD_STORAGE_SECRET_KEY:-elyscard-dev-secret}
     ports:
-      - "127.0.0.1:${KAYCONNECT_MINIO_API_PORT:-9010}:9000"
-      - "127.0.0.1:${KAYCONNECT_MINIO_CONSOLE_PORT:-9011}:9001"
+      - "127.0.0.1:${ELYSCARD_MINIO_API_PORT:-9010}:9000"
+      - "127.0.0.1:${ELYSCARD_MINIO_CONSOLE_PORT:-9011}:9001"
     volumes:
-      - kayconnect-minio-data:/data
+      - elyscard-minio-data:/data
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 5s
@@ -50,5 +50,5 @@ services:
       retries: 10
 
 volumes:
-  kayconnect-minio-data:
-  kayconnect-postgres-data:
+  elyscard-minio-data:
+  elyscard-postgres-data:

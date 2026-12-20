@@ -1,4 +1,4 @@
-# Audit de sécurité — KayConnect Backend
+# Audit de sécurité — ElysCard Backend
 
 - **Date :** 2026-12-17 (lot 16)
 - **Périmètre :** API REST (17 modules), configuration de production, pile Docker, chaîne d'intégration.

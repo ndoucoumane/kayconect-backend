@@ -18,23 +18,23 @@ management:
 
 logging:
   level:
-    com.kayconnect: DEBUG
+    com.elyscard: DEBUG
 
-kayconnect:
+elyscard:
   storage:
     # Endpoint et identifiants fournis par le conteneur MinIO (TestcontainersConfiguration).
     create-bucket-if-missing: true
   analytics:
     visitor-hash-secret: test-only-visitor-hash-secret-not-for-production-01
   public:
-    base-url: https://kayconnect.test
+    base-url: https://elyscard.test
   frontend:
-    base-url: https://app.kayconnect.test
+    base-url: https://app.elyscard.test
   auth:
     jwt:
       secret: test-only-jwt-secret-not-for-production-0123456789
   notifications:
-    ops-email: ops@kayconnect.test
+    ops-email: ops@elyscard.test
     # Les tests déclenchent eux-mêmes les nouvelles tentatives (NotificationDeliveryService.retryDue).
     retry-cron: "-"
   http:

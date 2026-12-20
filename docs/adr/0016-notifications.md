@@ -22,7 +22,7 @@ administration), avec tentatives, erreurs et journal, et doit permettre d'ajoute
 | Canaux | Port `NotificationChannel` ; adaptateur email (module Mailing). `SMS` et `WHATSAPP` sont prévus dans le modèle (adresse E.164) : brancher un prestataire consiste à ajouter un adaptateur. Une notification vers un canal sans adaptateur est refusée. |
 | Données sensibles | Une notification portant un lien à usage unique (vérification d'email, réinitialisation du mot de passe, invitation) est sensible : son contenu est effacé dès qu'elle est délivrée ou abandonnée (objet et métadonnées conservés). Tout contenu est effacé après 90 jours. |
 | Organisations | Invitation acceptée ou déclinée (à son auteur), départ ou retrait d'un collaborateur (aux propriétaires et administrateurs), carte d'entreprise attribuée (au titulaire, sauf auto-attribution). |
-| Administration | Boîte d'exploitation `KAYCONNECT_OPS_EMAIL` (rien si vide) : règlement manuel attendu (abonnement, commande de cartes), commande réglée à fabriquer. Le port `PaymentProvider` indique si le prestataire exige une confirmation manuelle. |
+| Administration | Boîte d'exploitation `ELYSCARD_OPS_EMAIL` (rien si vide) : règlement manuel attendu (abonnement, commande de cartes), commande réglée à fabriquer. Le port `PaymentProvider` indique si le prestataire exige une confirmation manuelle. |
 
 ## Conséquences
 

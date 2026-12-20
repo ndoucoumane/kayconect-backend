@@ -1,14 +1,14 @@
 # Profil de développement local (docker compose up -d).
 spring:
   datasource:
-    username: ${KAYCONNECT_DB_USERNAME:kayconnect}
-    password: ${KAYCONNECT_DB_PASSWORD:kayconnect}
+    username: ${ELYSCARD_DB_USERNAME:elyscard}
+    password: ${ELYSCARD_DB_PASSWORD:elyscard}
   jpa:
     show-sql: false
   mail:
     # Mailpit (docker compose) : interface web sur http://localhost:8026
-    host: ${KAYCONNECT_MAIL_HOST:localhost}
-    port: ${KAYCONNECT_MAIL_PORT:1026}
+    host: ${ELYSCARD_MAIL_HOST:localhost}
+    port: ${ELYSCARD_MAIL_PORT:1026}
 
 management:
   endpoint:
@@ -17,23 +17,23 @@ management:
 
 logging:
   level:
-    com.kayconnect: DEBUG
+    com.elyscard: DEBUG
     org.flywaydb: INFO
 
-kayconnect:
+elyscard:
   storage:
     # MinIO (docker compose) : console sur http://localhost:9011
-    endpoint: ${KAYCONNECT_STORAGE_ENDPOINT:http://localhost:9010}
-    access-key: ${KAYCONNECT_STORAGE_ACCESS_KEY:kayconnect}
-    secret-key: ${KAYCONNECT_STORAGE_SECRET_KEY:kayconnect-dev-secret}
+    endpoint: ${ELYSCARD_STORAGE_ENDPOINT:http://localhost:9010}
+    access-key: ${ELYSCARD_STORAGE_ACCESS_KEY:elyscard}
+    secret-key: ${ELYSCARD_STORAGE_SECRET_KEY:elyscard-dev-secret}
     create-bucket-if-missing: true
   analytics:
-    visitor-hash-secret: ${KAYCONNECT_VISITOR_HASH_SECRET:dev-only-insecure-visitor-hash-secret-0123456789}
+    visitor-hash-secret: ${ELYSCARD_VISITOR_HASH_SECRET:dev-only-insecure-visitor-hash-secret-0123456789}
   public:
-    base-url: ${KAYCONNECT_PUBLIC_BASE_URL:http://localhost:3000}
+    base-url: ${ELYSCARD_PUBLIC_BASE_URL:http://localhost:3000}
   frontend:
-    base-url: ${KAYCONNECT_FRONTEND_BASE_URL:http://localhost:3000}
+    base-url: ${ELYSCARD_FRONTEND_BASE_URL:http://localhost:3000}
   auth:
     jwt:
       # Secret de développement local uniquement. Le profil prod n'a aucune valeur par défaut.
-      secret: ${KAYCONNECT_JWT_SECRET:dev-only-insecure-jwt-secret-change-me-0123456789}
+      secret: ${ELYSCARD_JWT_SECRET:dev-only-insecure-jwt-secret-change-me-0123456789}

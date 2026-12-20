@@ -1,6 +1,6 @@
 # Tests de charge
 
-Script [k6](https://k6.io) `kayconnect.js` : trafic d'une carte partagée.
+Script [k6](https://k6.io) `elyscard.js` : trafic d'une carte partagée.
 
 | Scénario | Débit | Requêtes | Seuil p95 |
 |---|---|---|---|
@@ -13,13 +13,13 @@ Seuils globaux : moins de 1 % d'erreurs, plus de 99 % de vérifications réussie
 ## Exécution
 
 Contre la pile de production locale (`docker-compose.prod.yml`), avec une boîte Mailpit attachée au réseau
-pour la vérification du compte de test et la limitation de débit désactivée (`KAYCONNECT_RATE_LIMIT_ENABLED=false`,
+pour la vérification du compte de test et la limitation de débit désactivée (`ELYSCARD_RATE_LIMIT_ENABLED=false`,
 tout le trafic venant d'une seule IP) :
 
 ```bash
-docker run -d --name kc-mailpit --network kayconnect-prod_default axllent/mailpit:v1.27
-docker run --rm --network kayconnect-prod_default -v "$PWD/load-tests:/scripts:ro" grafana/k6:0.57.0 run \
-  -e BASE_URL=http://app:8080 -e MAILPIT_URL=http://kc-mailpit:8025 /scripts/kayconnect.js
+docker run -d --name kc-mailpit --network elyscard-prod_default axllent/mailpit:v1.27
+docker run --rm --network elyscard-prod_default -v "$PWD/load-tests:/scripts:ro" grafana/k6:0.57.0 run \
+  -e BASE_URL=http://app:8080 -e MAILPIT_URL=http://kc-mailpit:8025 /scripts/elyscard.js
 ```
 
 ## Résultats (2026-12-17, poste de développement WSL2, une instance, image de production)
