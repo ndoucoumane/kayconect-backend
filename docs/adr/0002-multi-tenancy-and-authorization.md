@@ -5,8 +5,8 @@
 
 ## Contexte
 
-KayConect sert des particuliers et des entreprises. Un utilisateur peut appartenir à plusieurs
-organisations avec des rôles différents ; l'équipe KayConect administre la plateforme.
+KayConnect sert des particuliers et des entreprises. Un utilisateur peut appartenir à plusieurs
+organisations avec des rôles différents ; l'équipe KayConnect administre la plateforme.
 
 ## Décisions
 

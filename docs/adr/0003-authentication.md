@@ -13,7 +13,7 @@ authentification sans session HTTP serveur, révocable immédiatement et résist
 | Sujet | Décision |
 |---|---|
 | Access token | JWT HS256 (Spring Security Resource Server / Nimbus), 15 min. Claims : `sub` (userId), `sid` (session), `jti`, `iss`. Aucune donnée personnelle. |
-| Secret | `KAYCONECT_JWT_SECRET`, ≥ 32 caractères, validé au démarrage. Aucune valeur par défaut en `prod`. |
+| Secret | `KAYCONNECT_JWT_SECRET`, ≥ 32 caractères, validé au démarrage. Aucune valeur par défaut en `prod`. |
 | Révocation immédiate | À chaque requête, la session `sid` doit être active (lecture par clé primaire). Déconnexion, révocation d'appareil, changement de mot de passe et suspension prennent effet sans attendre l'expiration du JWT. |
 | Refresh token | Opaque `<sessionId>.<secret 256 bits>`, transmis dans le corps JSON, 30 jours glissants. Seule l'empreinte SHA-256 est stockée. |
 | Rotation | Chaque refresh remplace le secret. Présenter l'ancien secret = vol présumé → la session est révoquée. Les rotations concurrentes sont sérialisées (verrou pessimiste). Le frontend doit donc sérialiser ses appels à `/auth/refresh`. |

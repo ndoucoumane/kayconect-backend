@@ -5,7 +5,7 @@
 
 ## Contexte
 
-KayConect devient un outil de networking : les utilisateurs enregistrent les personnes rencontrées
+KayConnect devient un outil de networking : les utilisateurs enregistrent les personnes rencontrées
 et en assurent le suivi ; les visiteurs d'une carte peuvent laisser leurs coordonnées. Ce sont des
 données personnelles de tiers, soumises au consentement, à la minimisation et au droit à l'effacement.
 

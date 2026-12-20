@@ -1,4 +1,4 @@
-# Contribuer à KayConect Backend
+# Contribuer à KayConnect Backend
 
 ## Branches
 
