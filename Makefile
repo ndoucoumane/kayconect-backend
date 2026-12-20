@@ -1,4 +1,4 @@
-# KayConect Backend — raccourcis des commandes courantes.
+# KayConnect Backend — raccourcis des commandes courantes.
 # « make » ou « make help » liste les commandes.
 
 SHELL := /bin/bash
@@ -75,8 +75,8 @@ clean: ## Supprime target/
 ##@ Docker et production
 
 .PHONY: docker-build
-docker-build: ## Construit l'image de production (kayconect-backend:local)
-	docker build -t kayconect-backend:local .
+docker-build: ## Construit l'image de production (kayconnect-backend:local)
+	docker build -t kayconnect-backend:local .
 
 .PHONY: prod-up
 prod-up: .env.prod ## Démarre la pile de production (docs/deployment.md)

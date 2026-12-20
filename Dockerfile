@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Image de production KayConect : build Maven, puis JRE seul avec les couches Spring Boot séparées
+# Image de production KayConnect : build Maven, puis JRE seul avec les couches Spring Boot séparées
 # (les dépendances, rarement modifiées, restent en cache d'une version à l'autre).
 
 FROM eclipse-temurin:21-jdk-alpine AS build
@@ -9,16 +9,16 @@ COPY mvnw pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
 COPY src/main/ src/main/
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests package \
-    && java -Djarmode=tools -jar target/kayconect-backend-*.jar extract --layers --launcher --destination extracted
+    && java -Djarmode=tools -jar target/kayconnect-backend-*.jar extract --layers --launcher --destination extracted
 
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S kayconect && adduser -S -G kayconect -H kayconect
+RUN addgroup -S kayconnect && adduser -S -G kayconnect -H kayconnect
 WORKDIR /app
 COPY --from=build /build/extracted/dependencies/ ./
 COPY --from=build /build/extracted/spring-boot-loader/ ./
 COPY --from=build /build/extracted/snapshot-dependencies/ ./
 COPY --from=build /build/extracted/application/ ./
-USER kayconect
+USER kayconnect
 ENV SPRING_PROFILES_ACTIVE=prod \
     TZ=UTC \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"

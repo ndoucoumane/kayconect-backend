@@ -1,13 +1,13 @@
-# Reverse proxy KayConect : HTTPS automatique (Let's Encrypt), en-têtes X-Forwarded-* transmis à l'API.
+# Reverse proxy KayConnect : HTTPS automatique (Let's Encrypt), en-têtes X-Forwarded-* transmis à l'API.
 # Caddy ignore les X-Forwarded-* reçus des clients (aucun proxy de confiance déclaré) : l'API voit l'IP réelle.
 # CF-IPCountry (pays des statistiques) est retiré : un client ne peut pas le falsifier. Derrière Cloudflare,
 # supprimer les lignes « header_up -CF-IPCountry » et déclarer ses plages dans trusted_proxies.
 {
-	email {$KAYCONECT_ACME_EMAIL}
+	email {$KAYCONNECT_ACME_EMAIL}
 }
 
 # API REST.
-{$KAYCONECT_API_DOMAIN} {
+{$KAYCONNECT_API_DOMAIN} {
 	encode zstd gzip
 	request_body {
 		max_size 12MB
@@ -23,7 +23,7 @@
 
 # Domaine public des cartes : les URLs permanentes (QR Code, NFC) et les alias vont à l'API, le reste
 # au frontend.
-{$KAYCONECT_PUBLIC_DOMAIN} {
+{$KAYCONNECT_PUBLIC_DOMAIN} {
 	encode zstd gzip
 	header -Server
 	@cardUrls path /p/* /c/*
@@ -33,6 +33,6 @@
 		}
 	}
 	handle {
-		reverse_proxy {$KAYCONECT_FRONTEND_UPSTREAM}
+		reverse_proxy {$KAYCONNECT_FRONTEND_UPSTREAM}
 	}
 }

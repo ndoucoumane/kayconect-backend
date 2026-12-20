@@ -18,23 +18,23 @@ management:
 
 logging:
   level:
-    com.kayconect: DEBUG
+    com.kayconnect: DEBUG
 
-kayconect:
+kayconnect:
   storage:
     # Endpoint et identifiants fournis par le conteneur MinIO (TestcontainersConfiguration).
     create-bucket-if-missing: true
   analytics:
     visitor-hash-secret: test-only-visitor-hash-secret-not-for-production-01
   public:
-    base-url: https://kayconect.test
+    base-url: https://kayconnect.test
   frontend:
-    base-url: https://app.kayconect.test
+    base-url: https://app.kayconnect.test
   auth:
     jwt:
       secret: test-only-jwt-secret-not-for-production-0123456789
   notifications:
-    ops-email: ops@kayconect.test
+    ops-email: ops@kayconnect.test
     # Les tests déclenchent eux-mêmes les nouvelles tentatives (NotificationDeliveryService.retryDue).
     retry-cron: "-"
   http:

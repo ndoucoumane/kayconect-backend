@@ -16,7 +16,7 @@ outiller le déploiement, l'intégration continue et les sauvegardes, pour un la
 | Image | Dockerfile multi-étapes : build Maven, image JRE 21 Alpine, couches Spring Boot séparées, utilisateur non root, `HEALTHCHECK` sur la disponibilité, mémoire bornée (75 % du conteneur). |
 | Supervision | Actuator sur un port interne (8081) : sondes liveness/readiness, métriques Prometheus ; journaux JSON ECS. |
 | Proxy | `server.forward-headers-strategy: native` : schéma et IP du client repris des en-têtes de Caddy (proxys internes seulement) ; HSTS émis sur HTTPS. |
-| CORS | Origines du frontend (`KAYCONECT_CORS_ALLOWED_ORIGINS`) ; authentification par en-tête, sans cookie ni identifiants CORS. |
+| CORS | Origines du frontend (`KAYCONNECT_CORS_ALLOWED_ORIGINS`) ; authentification par en-tête, sans cookie ni identifiants CORS. |
 | En-têtes | CSP stricte hors documentation, anti-cadre, `nosniff`, sans référent, `Permissions-Policy`. |
 | Limitation de débit | Bucket4j en mémoire (Caffeine, 200 000 clients au plus) : 20/min par IP sur l'authentification, 300/min par IP en anonyme, 600/min par utilisateur authentifié ; 429 RFC 9457 et `Retry-After`. Notifications de paiement et supervision exclues. Partage par Redis si plusieurs instances. |
 | Base de données | Toute clé étrangère indexée (V17, contrôlée par `DatabaseIndexesIT`), chargement par lots des collections (`default_batch_fetch_size`) et écritures groupées. |

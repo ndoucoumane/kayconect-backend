@@ -5,14 +5,14 @@
 
 ## Contexte
 
-KayConect est un SaaS multi-tenant appelé à couvrir de nombreux domaines (identité, organisations,
+KayConnect est un SaaS multi-tenant appelé à couvrir de nombreux domaines (identité, organisations,
 cartes, QR/NFC, contacts, analytics, abonnements, commandes). L'équipe et le trafic initiaux ne
 justifient pas la complexité opérationnelle des microservices.
 
 ## Décision
 
 - Un seul déployable Spring Boot (Java 21, Spring Boot 3.5.x), organisé en **modules métier**.
-- Chaque sous-package direct de `com.kayconect` est un module (`core`, puis `identity`,
+- Chaque sous-package direct de `com.kayconnect` est un module (`core`, puis `identity`,
   `organizations`, `cards`, …). Les classes publiques à la racine d'un module constituent son API ;
   les sous-packages sont internes.
 - Les frontières sont vérifiées automatiquement par **Spring Modulith** (`ModularityTests`) :

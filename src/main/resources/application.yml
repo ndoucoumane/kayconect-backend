@@ -2,16 +2,16 @@
 # Les valeurs sensibles proviennent exclusivement des variables d'environnement.
 spring:
   application:
-    name: kayconect-backend
+    name: kayconnect-backend
   profiles:
     default: dev
   datasource:
-    url: ${KAYCONECT_DB_URL:jdbc:postgresql://localhost:5440/kayconect}
-    username: ${KAYCONECT_DB_USERNAME}
-    password: ${KAYCONECT_DB_PASSWORD}
+    url: ${KAYCONNECT_DB_URL:jdbc:postgresql://localhost:5440/kayconnect}
+    username: ${KAYCONNECT_DB_USERNAME}
+    password: ${KAYCONNECT_DB_PASSWORD}
     hikari:
-      pool-name: kayconect-pool
-      maximum-pool-size: ${KAYCONECT_DB_POOL_MAX_SIZE:10}
+      pool-name: kayconnect-pool
+      maximum-pool-size: ${KAYCONNECT_DB_POOL_MAX_SIZE:10}
   jpa:
     open-in-view: false
     hibernate:
@@ -41,10 +41,10 @@ spring:
         default-page-size: 20
         max-page-size: 100
   mail:
-    host: ${KAYCONECT_MAIL_HOST}
-    port: ${KAYCONECT_MAIL_PORT:587}
-    username: ${KAYCONECT_MAIL_USERNAME:}
-    password: ${KAYCONECT_MAIL_PASSWORD:}
+    host: ${KAYCONNECT_MAIL_HOST}
+    port: ${KAYCONNECT_MAIL_PORT:587}
+    username: ${KAYCONNECT_MAIL_USERNAME:}
+    password: ${KAYCONNECT_MAIL_PASSWORD:}
     properties:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
@@ -54,7 +54,7 @@ spring:
     default-property-inclusion: non_null
 
 server:
-  port: ${KAYCONECT_SERVER_PORT:8080}
+  port: ${KAYCONNECT_SERVER_PORT:8080}
   shutdown: graceful
   error:
     include-stacktrace: never
@@ -85,28 +85,28 @@ springdoc:
     path: /swagger-ui.html
   paths-to-match: /api/**, /p/**, /c/**
 
-kayconect:
+kayconnect:
   api:
     version: v1
   frontend:
-    base-url: ${KAYCONECT_FRONTEND_BASE_URL}
+    base-url: ${KAYCONNECT_FRONTEND_BASE_URL}
   public:
     # Base des URLs publiques des cartes (QR Code, NFC, partage) : {base}/p/{publicId}, {base}/c/{alias}
-    base-url: ${KAYCONECT_PUBLIC_BASE_URL}
+    base-url: ${KAYCONNECT_PUBLIC_BASE_URL}
   invitations:
     ttl: 7d
     resend-cooldown: 60s
   design:
-    default-template-key: kayconect-classic
+    default-template-key: kayconnect-classic
   analytics:
     # Secret HMAC des empreintes de visiteurs (IP pseudonymisée, renouvelée chaque jour) : 32 caractères minimum.
-    visitor-hash-secret: ${KAYCONECT_VISITOR_HASH_SECRET}
+    visitor-hash-secret: ${KAYCONNECT_VISITOR_HASH_SECRET}
     duplicate-window: 30m
     max-stats-period: 366d
     # Événements bruts conservés 13 mois ; les agrégats quotidiens sont conservés sans limite.
     raw-retention: 396d
     # En-tête posé par le proxy/CDN de confiance (ex. Cloudflare) ; ignoré s'il est absent.
-    country-header: ${KAYCONECT_ANALYTICS_COUNTRY_HEADER:CF-IPCountry}
+    country-header: ${KAYCONNECT_ANALYTICS_COUNTRY_HEADER:CF-IPCountry}
     max-client-events-per-hour: 60
     # Agrégation quotidienne et purge (UTC).
     rollup-cron: "0 30 2 * * *"
@@ -119,14 +119,14 @@ kayconect:
     lifecycle-cron: "0 0 8 * * *"
   payments:
     # Prestataire des commandes sans choix du client (MANUAL : confirmation des règlements par l'administration).
-    default-provider: ${KAYCONECT_BILLING_DEFAULT_PROVIDER:MANUAL}
+    default-provider: ${KAYCONNECT_BILLING_DEFAULT_PROVIDER:MANUAL}
     # Consignes du prestataire manuel ({reference}, {amount}, {currency} sont remplacés).
-    manual-instructions: ${KAYCONECT_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre commande sera traitée dès réception du paiement.}
+    manual-instructions: ${KAYCONNECT_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre commande sera traitée dès réception du paiement.}
   physical-cards:
     # Délai de règlement d'une commande de cartes : à l'échéance, ses supports réservés sont rendus au stock.
     payment-ttl: 7d
     # Point de retrait communiqué quand une commande est prête.
-    pickup-address: ${KAYCONECT_PICKUP_ADDRESS:KayConect, Dakar, Sénégal}
+    pickup-address: ${KAYCONNECT_PICKUP_ADDRESS:KayConnect, Dakar, Sénégal}
     # Expiration des commandes non réglées (UTC, toutes les heures).
     expiry-cron: "0 15 * * * *"
   nfc:
@@ -136,16 +136,16 @@ kayconect:
     # Délais avant chaque nouvelle tentative de livraison ; au-delà, la notification est abandonnée.
     retry-delays: 1m,5m,30m,2h
     retry-cron: "30 * * * * *"
-    # Boîte d'exploitation KayConect (paiements à confirmer, commandes à fabriquer) ; vide : aucune.
-    ops-email: ${KAYCONECT_OPS_EMAIL:}
+    # Boîte d'exploitation KayConnect (paiements à confirmer, commandes à fabriquer) ; vide : aucune.
+    ops-email: ${KAYCONNECT_OPS_EMAIL:}
     # Contenu des notifications délivrées conservé 90 jours (objet et métadonnées conservés).
     content-retention: 90d
     purge-cron: "0 15 3 * * *"
   http:
     # Origines du frontend autorisées (CORS), séparées par des virgules.
-    cors-allowed-origins: ${KAYCONECT_CORS_ALLOWED_ORIGINS:${kayconect.frontend.base-url}}
+    cors-allowed-origins: ${KAYCONNECT_CORS_ALLOWED_ORIGINS:${kayconnect.frontend.base-url}}
     rate-limit:
-      enabled: ${KAYCONECT_RATE_LIMIT_ENABLED:true}
+      enabled: ${KAYCONNECT_RATE_LIMIT_ENABLED:true}
       # Inscription, connexion, rafraîchissement, mots de passe : par IP.
       authentication:
         requests: 20
@@ -163,23 +163,23 @@ kayconect:
     number-prefix: KC
     # Avoirs (remboursements) : {prefix}-{année}-{séquence}, séquence propre.
     credit-note-prefix: AV
-    seller-name: ${KAYCONECT_INVOICE_SELLER_NAME:KayConect}
-    seller-address: ${KAYCONECT_INVOICE_SELLER_ADDRESS:}
-    seller-tax-id: ${KAYCONECT_INVOICE_SELLER_TAX_ID:}
-    seller-registration-number: ${KAYCONECT_INVOICE_SELLER_REGISTRATION:}
-    seller-email: ${KAYCONECT_INVOICE_SELLER_EMAIL:}
+    seller-name: ${KAYCONNECT_INVOICE_SELLER_NAME:KayConnect}
+    seller-address: ${KAYCONNECT_INVOICE_SELLER_ADDRESS:}
+    seller-tax-id: ${KAYCONNECT_INVOICE_SELLER_TAX_ID:}
+    seller-registration-number: ${KAYCONNECT_INVOICE_SELLER_REGISTRATION:}
+    seller-email: ${KAYCONNECT_INVOICE_SELLER_EMAIL:}
     # Taxe incluse dans les prix, en points de base (1800 = 18 %) ; 0 par défaut.
     tax-label: TVA
-    tax-rate-basis-points: ${KAYCONECT_INVOICE_TAX_RATE_BP:0}
+    tax-rate-basis-points: ${KAYCONNECT_INVOICE_TAX_RATE_BP:0}
   mail:
-    from: ${KAYCONECT_MAIL_FROM:KayConect <no-reply@kayconect.com>}
+    from: ${KAYCONNECT_MAIL_FROM:KayConnect <no-reply@kayconnect.com>}
   storage:
-    endpoint: ${KAYCONECT_STORAGE_ENDPOINT}
-    region: ${KAYCONECT_STORAGE_REGION:us-east-1}
-    bucket: ${KAYCONECT_STORAGE_BUCKET:kayconect}
-    access-key: ${KAYCONECT_STORAGE_ACCESS_KEY}
-    secret-key: ${KAYCONECT_STORAGE_SECRET_KEY}
-    path-style-access: ${KAYCONECT_STORAGE_PATH_STYLE:true}
+    endpoint: ${KAYCONNECT_STORAGE_ENDPOINT}
+    region: ${KAYCONNECT_STORAGE_REGION:us-east-1}
+    bucket: ${KAYCONNECT_STORAGE_BUCKET:kayconnect}
+    access-key: ${KAYCONNECT_STORAGE_ACCESS_KEY}
+    secret-key: ${KAYCONNECT_STORAGE_SECRET_KEY}
+    path-style-access: ${KAYCONNECT_STORAGE_PATH_STYLE:true}
     create-bucket-if-missing: false
     presigned-url-ttl: 1h
   profiles:
@@ -188,8 +188,8 @@ kayconect:
     max-document-size: 10MB
   auth:
     jwt:
-      secret: ${KAYCONECT_JWT_SECRET}
-      issuer: kayconect
+      secret: ${KAYCONNECT_JWT_SECRET}
+      issuer: kayconnect
       access-token-ttl: 15m
     refresh-token-ttl: 30d
     email-verification-ttl: 24h
