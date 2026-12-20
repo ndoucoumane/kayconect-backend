@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Outillage commun aux tests des profils : création via l'API, fichiers de test et lecture des
- * URLs pré-signées sur le vrai stockage MinIO.
+ * URLs pré-signées sur un vrai serveur S3 (S3Mock).
  */
 abstract class ProfileApiTestSupport extends ApiIntegrationTest {
 

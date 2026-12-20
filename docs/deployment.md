@@ -109,8 +109,8 @@ $C exec backup sh -c '. /etc/backup.env && restore.sh /backups/elyscard-AAAAMMJJ
 $C start app
 ```
 
-Depuis la copie hors site : `mc cp offsite/<bucket>/postgres/<fichier>.dump* /backups/` dans le conteneur
-`backup`, puis restaurer de même. La procédure est testée à chaque version (sauvegarde, restauration dans
+Depuis la copie hors site : `$C exec backup sh -c '. /etc/backup.env && rclone copy
+offsite:<bucket>/postgres/ /backups/ --include "<fichier>.dump*"'`, puis restaurer de même. La procédure est testée à chaque version (sauvegarde, restauration dans
 une base vierge, comparaison des volumes) et devrait l'être chaque trimestre en production.
 
 Les fichiers (photos, logos, factures PDF) sont dans le stockage objet managé, répliqué par le fournisseur

@@ -6,21 +6,22 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistrar;
-import org.testcontainers.containers.MinIOContainer;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Infrastructure des tests d'intégration : base PostgreSQL et stockage MinIO éphémères
- * (mêmes versions que Docker Compose), horloge pilotable et capture des emails à la place du SMTP.
+ * Infrastructure des tests d'intégration : base PostgreSQL et stockage S3 éphémères, horloge pilotable
+ * et capture des emails à la place du SMTP. Le stockage est simulé par S3Mock : MinIO ne publie plus
+ * d'images Docker publiques (téléchargement refusé sur quay.io et Docker Hub).
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
     static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:16-alpine");
-    static final DockerImageName MINIO_IMAGE = DockerImageName
-            .parse("quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z")
-            .asCompatibleSubstituteFor("minio/minio");
+    static final DockerImageName S3_IMAGE = DockerImageName.parse("adobe/s3mock:5.2.3");
+    static final int S3_PORT = 9090;
 
     @Bean
     @ServiceConnection
@@ -29,17 +30,32 @@ public class TestcontainersConfiguration {
     }
 
     @Bean
-    MinIOContainer minioContainer() {
-        return new MinIOContainer(MINIO_IMAGE);
+    S3MockContainer s3Container() {
+        return new S3MockContainer();
     }
 
+    /** S3Mock n'authentifie pas les requêtes : des identifiants quelconques suffisent. */
     @Bean
-    DynamicPropertyRegistrar storageProperties(MinIOContainer minio) {
+    DynamicPropertyRegistrar storageProperties(S3MockContainer s3) {
         return registry -> {
-            registry.add("elyscard.storage.endpoint", minio::getS3URL);
-            registry.add("elyscard.storage.access-key", minio::getUserName);
-            registry.add("elyscard.storage.secret-key", minio::getPassword);
+            registry.add("elyscard.storage.endpoint", s3::endpoint);
+            registry.add("elyscard.storage.access-key", () -> "test-access-key");
+            registry.add("elyscard.storage.secret-key", () -> "test-secret-key");
         };
+    }
+
+    /** Type dédié : PostgreSQLContainer est aussi un GenericContainer (injection sans ambiguïté). */
+    static final class S3MockContainer extends GenericContainer<S3MockContainer> {
+
+        S3MockContainer() {
+            super(S3_IMAGE);
+            withExposedPorts(S3_PORT);
+            waitingFor(Wait.forHttp("/").forPort(S3_PORT));
+        }
+
+        String endpoint() {
+            return "http://" + getHost() + ":" + getMappedPort(S3_PORT);
+        }
     }
 
     @Bean

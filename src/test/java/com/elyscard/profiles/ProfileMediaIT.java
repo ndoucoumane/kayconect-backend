@@ -25,7 +25,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Photo et documents, avec un vrai stockage MinIO : les fichiers sont relus via leurs URLs pré-signées.
+ * Photo et documents, avec un vrai serveur S3 (S3Mock) : les fichiers sont relus via leurs URLs pré-signées.
  */
 class ProfileMediaIT extends ProfileApiTestSupport {
 
