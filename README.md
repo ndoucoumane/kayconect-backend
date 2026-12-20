@@ -73,7 +73,7 @@ En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml
 
 ## Production
 
-Déploiement sur un serveur avec Docker Compose (Caddy et HTTPS automatique, PostgreSQL, MinIO, sauvegardes) :
+Déploiement sur un serveur avec Docker Compose (Caddy et HTTPS automatique, PostgreSQL, stockage S3 managé, sauvegardes) :
 voir le [guide de déploiement](docs/deployment.md), [`.env.prod.example`](.env.prod.example) et
 l'[audit de sécurité](docs/security-audit.md) ([ADR 0018](docs/adr/0018-production-readiness.md)).
 

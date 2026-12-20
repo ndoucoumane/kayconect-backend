@@ -36,3 +36,8 @@
 		reverse_proxy {$ELYSCARD_FRONTEND_UPSTREAM}
 	}
 }
+
+# www redirigé vers le domaine public (certificat propre, URLs canoniques).
+www.{$ELYSCARD_PUBLIC_DOMAIN} {
+	redir https://{$ELYSCARD_PUBLIC_DOMAIN}{uri} permanent
+}

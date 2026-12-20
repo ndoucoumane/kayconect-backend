@@ -33,7 +33,7 @@
 | En-têtes | CSP `default-src 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` ; en-tête `Server` retiré | Conforme |
 | IP du client | Tomcat accepte `X-Forwarded-For` des seuls proxys internes ; Caddy ignore ceux des clients | Conforme |
 | Pays des statistiques | `CF-IPCountry` falsifiable sans Cloudflare : **corrigé**, retiré par Caddy | Corrigé |
-| Surface exposée | Seul Caddy publié ; base, MinIO, supervision (8081) internes ; Swagger désactivé ; erreurs sans trace ni message interne | Conforme |
+| Surface exposée | Seul Caddy publié ; base et supervision (8081) internes, bucket de fichiers privé (URLs pré-signées) ; Swagger désactivé ; erreurs sans trace ni message interne | Conforme |
 | Conteneur | Image JRE, utilisateur non root, limite mémoire, arrêt gracieux | Conforme |
 | Dépendances | Dependabot hebdomadaire (Maven, images, actions) | Mis en place |
 
