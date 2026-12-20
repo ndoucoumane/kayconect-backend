@@ -12,7 +12,7 @@ outiller le déploiement, l'intégration continue et les sauvegardes, pour un la
 
 | Sujet | Décision |
 |---|---|
-| Hébergement | Serveur unique, Docker Compose (`docker-compose.prod.yml`) : Caddy, API, PostgreSQL 16, MinIO, sauvegardes. Caddy obtient et renouvelle les certificats (Let's Encrypt), seul service exposé. |
+| Hébergement | Serveur unique, Docker Compose (`docker-compose.prod.yml`) : Caddy, API, frontend, PostgreSQL 16, sauvegardes. Fichiers dans un stockage objet S3 managé (OVH Object Storage) : MinIO, sans images publiques maintenues depuis octobre 2025, reste réservé au développement et aux tests, et les URLs pré-signées doivent viser une adresse publique. Caddy obtient et renouvelle les certificats (Let's Encrypt), seul service exposé. |
 | Image | Dockerfile multi-étapes : build Maven, image JRE 21 Alpine, couches Spring Boot séparées, utilisateur non root, `HEALTHCHECK` sur la disponibilité, mémoire bornée (75 % du conteneur). |
 | Supervision | Actuator sur un port interne (8081) : sondes liveness/readiness, métriques Prometheus ; journaux JSON ECS. |
 | Proxy | `server.forward-headers-strategy: native` : schéma et IP du client repris des en-têtes de Caddy (proxys internes seulement) ; HSTS émis sur HTTPS. |
