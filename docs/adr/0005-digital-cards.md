@@ -13,7 +13,7 @@ permettre d'énumérer les cartes des autres utilisateurs.
 
 | Sujet | Décision |
 |---|---|
-| URL permanente | `{KAYCONNECT_PUBLIC_BASE_URL}/p/{publicId}`. `publicId` : 12 caractères base62 (`SecureRandom`, ~71 bits), unique, **jamais modifié**. C'est la seule URL à encoder dans un QR Code (lot 5) ou une puce NFC (lot 13). |
+| URL permanente | `{ELYSCARD_PUBLIC_BASE_URL}/p/{publicId}`. `publicId` : 12 caractères base62 (`SecureRandom`, ~71 bits), unique, **jamais modifié**. C'est la seule URL à encoder dans un QR Code (lot 5) ou une puce NFC (lot 13). |
 | Alias | Facultatif, lisible (`/c/{alias}`), unique, modifiable, mêmes règles que les slugs (`PublicSlugs` : format, mots réservés). Libéré à l'archivage. |
 | Indépendance profil/carte | La carte référence un profil par identifiant ; modifier le profil, son slug ou même changer de profil ne change pas l'URL. |
 | Cycle de vie | `DRAFT → ACTIVE ⇄ SUSPENDED`, et `DRAFT/ACTIVE/SUSPENDED → ARCHIVED` (terminal : on duplique pour repartir). Les transitions sont portées par l'entité. |

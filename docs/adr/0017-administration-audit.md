@@ -5,7 +5,7 @@
 
 ## Contexte
 
-L'équipe KayConnect doit administrer la plateforme (comptes, organisations, cartes, abonnements,
+L'équipe ElysCard doit administrer la plateforme (comptes, organisations, cartes, abonnements,
 commandes, paiements, statistiques) et tracer les actions sensibles dans un journal protégé contre les
 modifications. Les remboursements, écartés des lots 11 et 12, sont traités ici.
 

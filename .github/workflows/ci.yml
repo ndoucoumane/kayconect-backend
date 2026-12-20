@@ -50,6 +50,6 @@ jobs:
         with:
           context: .
           push: false
-          tags: kayconnect-backend:ci
+          tags: elyscard-backend:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

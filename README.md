@@ -1,8 +1,8 @@
-# kayconnect-backend
+# elyscard-backend
 
-> **KayConnect — Le contact devient connexion.**
+> **ElysCard — Le contact devient connexion.**
 
-Backend REST API de KayConnect, une plateforme SaaS d'identité professionnelle numérique et de networking intelligent. Développé avec Java 21 et Spring Boot, il gère les profils professionnels, les cartes de visite numériques, les QR Codes, les accès NFC, les organisations, les contacts, les analytics et les abonnements.
+Backend REST API de ElysCard, une plateforme SaaS d'identité professionnelle numérique et de networking intelligent. Développé avec Java 21 et Spring Boot, il gère les profils professionnels, les cartes de visite numériques, les QR Codes, les accès NFC, les organisations, les contacts, les analytics et les abonnements.
 
 ## Stack
 
@@ -55,21 +55,21 @@ docker compose up -d            # PostgreSQL (5440), Mailpit (SMTP 1026, UI 8026
 | `test` | Tests automatisés | Base fournie par Testcontainers |
 | `prod` | Production | Aucun secret par défaut, logs JSON (ECS), Swagger désactivé par défaut |
 
-En `prod`, sont obligatoires : `KAYCONNECT_DB_URL`, `KAYCONNECT_DB_USERNAME`, `KAYCONNECT_DB_PASSWORD`,
-`KAYCONNECT_JWT_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`), `KAYCONNECT_MAIL_HOST`,
-`KAYCONNECT_FRONTEND_BASE_URL`, `KAYCONNECT_STORAGE_ENDPOINT`, `KAYCONNECT_STORAGE_ACCESS_KEY` et
-`KAYCONNECT_STORAGE_SECRET_KEY` (le bucket doit exister en production) et
-`KAYCONNECT_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://kayconnect.com`) et
-`KAYCONNECT_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `KAYCONNECT_ANALYTICS_COUNTRY_HEADER`
-(en-tête de pays du CDN, `CF-IPCountry` par défaut), `KAYCONNECT_BILLING_MANUAL_INSTRUCTIONS` (consignes
-de règlement des commandes), `KAYCONNECT_CORS_ALLOWED_ORIGINS` (origines du frontend, par défaut `KAYCONNECT_FRONTEND_BASE_URL`),
-`KAYCONNECT_PICKUP_ADDRESS` (point de retrait des cartes physiques), `KAYCONNECT_OPS_EMAIL` (boîte d'exploitation :
-règlements à confirmer, commandes à fabriquer) et les mentions de facturation `KAYCONNECT_INVOICE_SELLER_*` (raison sociale, adresse,
-NINEA, RCCM, email) et `KAYCONNECT_INVOICE_TAX_RATE_BP` (taxe incluse, 0 par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
+En `prod`, sont obligatoires : `ELYSCARD_DB_URL`, `ELYSCARD_DB_USERNAME`, `ELYSCARD_DB_PASSWORD`,
+`ELYSCARD_JWT_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`), `ELYSCARD_MAIL_HOST`,
+`ELYSCARD_FRONTEND_BASE_URL`, `ELYSCARD_STORAGE_ENDPOINT`, `ELYSCARD_STORAGE_ACCESS_KEY` et
+`ELYSCARD_STORAGE_SECRET_KEY` (le bucket doit exister en production) et
+`ELYSCARD_PUBLIC_BASE_URL` (base des URLs publiques des cartes, ex. `https://elyscard.com`) et
+`ELYSCARD_VISITOR_HASH_SECRET` (≥ 32 caractères), et éventuellement `ELYSCARD_ANALYTICS_COUNTRY_HEADER`
+(en-tête de pays du CDN, `CF-IPCountry` par défaut), `ELYSCARD_BILLING_MANUAL_INSTRUCTIONS` (consignes
+de règlement des commandes), `ELYSCARD_CORS_ALLOWED_ORIGINS` (origines du frontend, par défaut `ELYSCARD_FRONTEND_BASE_URL`),
+`ELYSCARD_PICKUP_ADDRESS` (point de retrait des cartes physiques), `ELYSCARD_OPS_EMAIL` (boîte d'exploitation :
+règlements à confirmer, commandes à fabriquer) et les mentions de facturation `ELYSCARD_INVOICE_SELLER_*` (raison sociale, adresse,
+NINEA, RCCM, email) et `ELYSCARD_INVOICE_TAX_RATE_BP` (taxe incluse, 0 par défaut). Le reverse proxy doit router `/p/*` et `/c/*`
 vers le backend ([ADR 0006](docs/adr/0006-qr-codes-and-scans.md)). L'application refuse de démarrer sinon.
 
-Variables d'environnement (toutes préfixées `KAYCONNECT_`) : voir [.env.example](.env.example).
-En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml` ; en `prod`, `KAYCONNECT_DB_URL`, `KAYCONNECT_DB_USERNAME` et `KAYCONNECT_DB_PASSWORD` sont obligatoires.
+Variables d'environnement (toutes préfixées `ELYSCARD_`) : voir [.env.example](.env.example).
+En `dev`, les valeurs par défaut correspondent à celles de `docker-compose.yml` ; en `prod`, `ELYSCARD_DB_URL`, `ELYSCARD_DB_USERNAME` et `ELYSCARD_DB_PASSWORD` sont obligatoires.
 
 ## Production
 
@@ -77,7 +77,7 @@ Déploiement sur un serveur avec Docker Compose (Caddy et HTTPS automatique, Pos
 voir le [guide de déploiement](docs/deployment.md), [`.env.prod.example`](.env.prod.example) et
 l'[audit de sécurité](docs/security-audit.md) ([ADR 0018](docs/adr/0018-production-readiness.md)).
 
-- Image : `docker build -t kayconnect-backend .` (publiée sur GHCR pour chaque étiquette `vX.Y.Z`).
+- Image : `docker build -t elyscard-backend .` (publiée sur GHCR pour chaque étiquette `vX.Y.Z`).
 - Intégration continue : `.github/workflows/ci.yml` (tests complets et image à chaque push) et `release.yml`.
 - Tests de charge : [load-tests](load-tests/README.md) (k6).
 - Supervision : `/actuator/health/{liveness,readiness}` et `/actuator/prometheus` sur le port interne 8081 en production.
@@ -92,8 +92,8 @@ l'[audit de sécurité](docs/security-audit.md) ([ADR 0018](docs/adr/0018-produc
 ## Structure
 
 ```
-src/main/java/com/kayconnect/
-├── KayconnectApplication.java
+src/main/java/com/elyscard/
+├── ElysCardApplication.java
 ├── common/               # noyau partagé : erreurs RFC 9457, audit, pagination, validations
 ├── authentication/       # inscription, connexion, JWT, sessions, mots de passe, emails de compte
 ├── mailing/              # envoi SMTP, utilisé par le canal email des notifications
@@ -124,7 +124,7 @@ src/main/resources/
 docs/adr/                 # décisions d'architecture
 ```
 
-Chaque nouveau module métier est un sous-package direct de `com.kayconnect`.
+Chaque nouveau module métier est un sous-package direct de `com.elyscard`.
 
 Graphe de dépendances (vérifié par `ModularityTests`) :
 `identity → common` · `authorization → identity, common` · `memberships → authorization, identity, notifications, common` ·

@@ -1,7 +1,7 @@
 # Profil de production : aucune valeur par défaut pour les secrets, logs JSON structurés.
 spring:
   datasource:
-    url: ${KAYCONNECT_DB_URL}
+    url: ${ELYSCARD_DB_URL}
     hikari:
       connection-timeout: 5000
       leak-detection-threshold: 30000
@@ -10,9 +10,9 @@ spring:
 
 springdoc:
   api-docs:
-    enabled: ${KAYCONNECT_API_DOCS_ENABLED:false}
+    enabled: ${ELYSCARD_API_DOCS_ENABLED:false}
   swagger-ui:
-    enabled: ${KAYCONNECT_API_DOCS_ENABLED:false}
+    enabled: ${ELYSCARD_API_DOCS_ENABLED:false}
 
 server:
   # Derrière Caddy : schéma, hôte et IP du client repris des en-têtes X-Forwarded-* (proxys internes seulement).
@@ -23,12 +23,12 @@ server:
     min-response-size: 1KB
   tomcat:
     threads:
-      max: ${KAYCONNECT_TOMCAT_MAX_THREADS:200}
+      max: ${ELYSCARD_TOMCAT_MAX_THREADS:200}
 
 # Supervision sur un port interne, jamais exposé par le reverse proxy.
 management:
   server:
-    port: ${KAYCONNECT_MANAGEMENT_PORT:8081}
+    port: ${ELYSCARD_MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
@@ -40,7 +40,7 @@ management:
       show-details: never
   metrics:
     tags:
-      application: kayconnect-backend
+      application: elyscard-backend
 
 logging:
   structured:

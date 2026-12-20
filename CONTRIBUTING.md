@@ -1,4 +1,4 @@
-# Contribuer à KayConnect Backend
+# Contribuer à ElysCard Backend
 
 ## Branches
 

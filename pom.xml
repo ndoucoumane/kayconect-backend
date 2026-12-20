@@ -11,11 +11,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.kayconnect</groupId>
-    <artifactId>kayconnect-backend</artifactId>
+    <groupId>com.elyscard</groupId>
+    <artifactId>elyscard-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>kayconnect-backend</name>
-    <description>KayConnect — Le contact devient connexion. Backend REST API (Modular Monolith).</description>
+    <name>elyscard-backend</name>
+    <description>ElysCard — Le contact devient connexion. Backend REST API (Modular Monolith).</description>
 
     <properties>
         <java.version>21</java.version>

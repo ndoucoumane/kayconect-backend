@@ -1,4 +1,4 @@
-# Déploiement de KayConnect Backend
+# Déploiement de ElysCard Backend
 
 Production sur un serveur Linux unique avec Docker Compose ([ADR 0018](adr/0018-production-readiness.md)) :
 Caddy (HTTPS automatique) → API Spring Boot, PostgreSQL 16, MinIO (fichiers), sauvegardes quotidiennes.
@@ -9,15 +9,15 @@ Seul Caddy est exposé ; la base, le stockage et la supervision restent sur le r
 - Serveur Linux 64 bits (Ubuntu 24.04 LTS conseillé) : 2 vCPU et 4 Go de RAM minimum, 40 Go de disque.
 - Docker Engine 27+ et le plugin Docker Compose v2.
 - Pare-feu : seuls 22 (SSH par clé), 80 et 443 (TCP et UDP pour HTTP/3) ouverts.
-- DNS : `KAYCONNECT_API_DOMAIN` (ex. `api.kayconnect.com`) et `KAYCONNECT_PUBLIC_DOMAIN` (ex. `kayconnect.com`,
+- DNS : `ELYSCARD_API_DOMAIN` (ex. `api.elyscard.com`) et `ELYSCARD_PUBLIC_DOMAIN` (ex. `elyscard.com`,
   domaine des URLs `/p/...` encodées dans les QR Codes et puces NFC) pointent vers le serveur.
 - Un relais SMTP transactionnel, un bucket S3 hors site pour les sauvegardes et une adresse
-  d'exploitation (`KAYCONNECT_OPS_EMAIL`).
+  d'exploitation (`ELYSCARD_OPS_EMAIL`).
 
 ## 2. Première installation
 
 ```bash
-git clone https://github.com/ndoucoumane/kayconect-backend.git /opt/kayconnect && cd /opt/kayconnect
+git clone https://github.com/ndoucoumane/kayconect-backend.git /opt/elyscard && cd /opt/elyscard
 git checkout v1.0.0                     # fichiers de déploiement de la version déployée
 cp .env.prod.example .env.prod && chmod 600 .env.prod
 # Renseigner chaque valeur vide ; secrets : openssl rand -base64 48
@@ -34,7 +34,7 @@ Créer le premier administrateur (compte inscrit et vérifié au préalable) :
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec postgres \
-  psql -U kayconnect -c "update users set platform_role = 'SUPER_ADMIN' where email = 'admin@kayconnect.com'"
+  psql -U elyscard -c "update users set platform_role = 'SUPER_ADMIN' where email = 'admin@elyscard.com'"
 ```
 
 Les administrateurs suivants sont nommés depuis l'API (`PUT /api/v1/platform/users/{id}/platform-role`).
@@ -42,7 +42,7 @@ Les administrateurs suivants sont nommés depuis l'API (`PUT /api/v1/platform/us
 ## 3. Vérifications
 
 ```bash
-curl -fsS https://api.kayconnect.com/api/v1/public/plans > /dev/null && echo API OK
+curl -fsS https://api.elyscard.com/api/v1/public/plans > /dev/null && echo API OK
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps          # tous « healthy » / « running »
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec app \
   wget -qO- http://127.0.0.1:8081/actuator/health/readiness             # {"status":"UP"}
@@ -54,9 +54,9 @@ Chaque étiquette `vX.Y.Z` publie l'image `ghcr.io/ndoucoumane/kayconect-backend
 complète des tests (workflow « Release »).
 
 ```bash
-cd /opt/kayconnect && git fetch --tags && git checkout vX.Y.Z
+cd /opt/elyscard && git fetch --tags && git checkout vX.Y.Z
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec backup backup.sh   # sauvegarde avant migration
-sed -i 's/^KAYCONNECT_VERSION=.*/KAYCONNECT_VERSION=X.Y.Z/' .env.prod
+sed -i 's/^ELYSCARD_VERSION=.*/ELYSCARD_VERSION=X.Y.Z/' .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod pull app
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
 ```
@@ -65,15 +65,15 @@ L'arrêt est gracieux (requêtes en cours terminées). Les migrations Flyway ne 
 
 ### Retour arrière
 
-- Version sans migration : remettre l'ancien `KAYCONNECT_VERSION` et relancer `up -d`.
+- Version sans migration : remettre l'ancien `ELYSCARD_VERSION` et relancer `up -d`.
 - Version avec migration : arrêter l'application, restaurer la sauvegarde prise avant la mise à jour
   (§ 5), puis relancer l'ancienne version.
 
 ## 5. Sauvegardes et restauration
 
-Le service `backup` effectue chaque jour (`KAYCONNECT_BACKUP_CRON`, 02:30 UTC par défaut) un `pg_dump`
+Le service `backup` effectue chaque jour (`ELYSCARD_BACKUP_CRON`, 02:30 UTC par défaut) un `pg_dump`
 compressé, vérifié (`pg_restore --list`) et accompagné de son empreinte SHA-256 ; conservé 7 jours dans le
-volume `backups`, copié dans `KAYCONNECT_BACKUP_S3_BUCKET` (préfixe `postgres/`) et conservé 30 jours.
+volume `backups`, copié dans `ELYSCARD_BACKUP_S3_BUCKET` (préfixe `postgres/`) et conservé 30 jours.
 
 ```bash
 C="docker compose -f docker-compose.prod.yml --env-file .env.prod"
@@ -85,8 +85,8 @@ Restauration (application arrêtée) :
 
 ```bash
 $C stop app
-$C exec backup sh -c '. /etc/backup.env && psql -d postgres -c "drop database kayconnect" -c "create database kayconnect"'
-$C exec backup sh -c '. /etc/backup.env && restore.sh /backups/kayconnect-AAAAMMJJTHHMMSSZ.dump'
+$C exec backup sh -c '. /etc/backup.env && psql -d postgres -c "drop database elyscard" -c "create database elyscard"'
+$C exec backup sh -c '. /etc/backup.env && restore.sh /backups/elyscard-AAAAMMJJTHHMMSSZ.dump'
 $C start app
 ```
 
@@ -96,7 +96,7 @@ une base vierge, comparaison des volumes) et devrait l'être chaque trimestre en
 
 Les fichiers (photos, logos, factures PDF) sont dans le volume `minio-data` : le répliquer avec
 `mc mirror` vers le stockage hors site, ou utiliser directement un stockage S3 managé
-(`KAYCONNECT_STORAGE_ENDPOINT`).
+(`ELYSCARD_STORAGE_ENDPOINT`).
 
 ## 6. Supervision
 
@@ -115,7 +115,7 @@ Les fichiers (photos, logos, factures PDF) sont dans le volume `minio-data` : le
 - Rotation du secret JWT : toutes les sessions sont invalidées (reconnexion des utilisateurs).
 - Mises à jour : Dependabot propose chaque semaine les mises à jour des dépendances, images et actions ;
   appliquer les mises à jour de sécurité du système (`unattended-upgrades`).
-- Documentation API désactivée en production (`KAYCONNECT_API_DOCS_ENABLED=false`).
+- Documentation API désactivée en production (`ELYSCARD_API_DOCS_ENABLED=false`).
 
 ## 8. Montée en charge
 
