@@ -2,7 +2,7 @@
 # Image de production ElysCard : build Maven, puis JRE seul avec les couches Spring Boot séparées
 # (les dépendances, rarement modifiées, restent en cache d'une version à l'autre).
 
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /build
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
@@ -11,7 +11,7 @@ COPY src/main/ src/main/
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests package \
     && java -Djarmode=tools -jar target/elyscard-backend-*.jar extract --layers --launcher --destination extracted
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S elyscard && adduser -S -G elyscard -H elyscard
 WORKDIR /app
 COPY --from=build /build/extracted/dependencies/ ./
