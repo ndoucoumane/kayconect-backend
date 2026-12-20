@@ -1,4 +1,4 @@
-# Production ElysCard sur un serveur unique : Caddy (HTTPS automatique) → API, PostgreSQL, MinIO,
+# Production ElysCard sur un serveur unique : Caddy (HTTPS automatique) → API et frontend, PostgreSQL, MinIO,
 # sauvegardes quotidiennes. Seul Caddy est exposé (80/443) ; base, stockage et supervision restent internes.
 #
 # Usage : cp .env.prod.example .env.prod (puis renseigner les secrets)
@@ -19,6 +19,8 @@ services:
     depends_on:
       app:
         condition: service_healthy
+      frontend:
+        condition: service_healthy
     ports:
       - "${ELYSCARD_HTTP_PORT:-80}:80"
       - "${ELYSCARD_HTTPS_PORT:-443}:443"
@@ -27,7 +29,7 @@ services:
       ELYSCARD_ACME_EMAIL: ${ELYSCARD_ACME_EMAIL:?}
       ELYSCARD_API_DOMAIN: ${ELYSCARD_API_DOMAIN:?}
       ELYSCARD_PUBLIC_DOMAIN: ${ELYSCARD_PUBLIC_DOMAIN:?}
-      ELYSCARD_FRONTEND_UPSTREAM: ${ELYSCARD_FRONTEND_UPSTREAM:?}
+      ELYSCARD_FRONTEND_UPSTREAM: ${ELYSCARD_FRONTEND_UPSTREAM:-frontend:80}
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -55,6 +57,20 @@ services:
       resources:
         limits:
           memory: ${ELYSCARD_APP_MEMORY:-1536m}
+    logging: *logging
+
+  # Application web (fichiers statiques servis par Caddy en HTTP interne), publiée par le dépôt frontend.
+  frontend:
+    image: ${ELYSCARD_FRONTEND_IMAGE:-ghcr.io/ndoucoumane/kayconect-frontend}:${ELYSCARD_FRONTEND_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      ELYSCARD_API_ORIGIN: https://${ELYSCARD_API_DOMAIN:?}
+    expose:
+      - "80"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
     logging: *logging
 
   postgres:
