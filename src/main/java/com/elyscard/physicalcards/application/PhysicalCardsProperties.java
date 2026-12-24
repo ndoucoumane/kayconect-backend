@@ -9,7 +9,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Paramètres des commandes de cartes physiques ({@code elyscard.physical-cards.*}).
  *
- * @param paymentTtl    délai de règlement d'une commande ; à l'échéance, ses supports sont rendus au stock
+ * @param paymentTtl    délai de règlement d'une commande ; à l'échéance, elle expire
  * @param pickupAddress point de retrait, communiqué quand une commande est prête
  */
 @Validated

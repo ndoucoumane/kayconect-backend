@@ -110,7 +110,7 @@ src/main/java/com/elyscard/
 ├── subscriptions/        # offres (XOF), essais, devis, abonnements, commandes et paiements, droits et limites
 ├── payments/             # prestataires d'encaissement, notifications signées idempotentes
 ├── invoicing/            # factures numérotées sans trou, immuables, PDF
-├── physicalcards/        # cartes physiques : catalogue, stock, livraison, commandes, suivi, exemplaires
+├── physicalcards/        # cartes physiques : catalogue, livraison, commandes, suivi, exemplaires
 ├── nfc/                  # puces NFC (NTAG213/215/216) : association sécurisée, NDEF, historique, remplacement
 ├── storage/              # stockage objet compatible S3, détection du type réel des fichiers
 ├── core/                 # configuration technique : sécurité, OpenAPI, audit JPA
@@ -248,13 +248,12 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| POST | `/api/v1/card-orders` | Commander des cartes (réglées d'avance) : supports, quantités, carte numérique liée et mentions imprimées par ligne, livraison (zone) ou retrait ; réserve le stock, renvoie référence et consignes |
+| POST | `/api/v1/card-orders` | Commander des cartes (réglées d'avance) : supports, quantités, carte numérique liée et mentions imprimées par ligne, livraison (zone) ou retrait ; stock illimité, renvoie référence et consignes |
 | GET | `/api/v1/card-orders[?organizationId=]` · `/{id}` | Mes commandes ou celles de l'organisation (`BILLING_MANAGE`) · détail et suivi (lignes, statuts, facture, exemplaires) |
-| POST | `/api/v1/card-orders/{id}/cancel` | Annuler une commande non réglée (stock rendu) |
+| POST | `/api/v1/card-orders/{id}/cancel` | Annuler une commande non réglée |
 | GET · POST | `/api/v1/card-orders/included-cards` · `/{grantId}` | Cartes NFC offertes par une offre payée (Basic, Pro, Elite) · les commander gratuitement (un exemplaire, livraison offerte, réglée aussitôt) |
 | GET | `/api/v1/physical-cards[?organizationId=]` | Mes cartes physiques : numéro de série, carte numérique liée, URL portée, statut |
-| GET / POST / PUT | `/api/v1/platform/card-products[/{code}]` | Supports : matière, technologie, prix, disponibilité, stock (SUPER_ADMIN) |
-| GET · POST | `/api/v1/platform/card-products/{code}/stock-movements` | Historique du stock · réapprovisionnement ou ajustement (SUPER_ADMIN) |
+| GET / POST / PUT | `/api/v1/platform/card-products[/{code}]` | Supports : matière, technologie, prix, disponibilité (SUPER_ADMIN) |
 | GET / POST / PUT | `/api/v1/platform/delivery-zones[/{code}]` | Zones de livraison et forfaits (SUPER_ADMIN) |
 | GET | `/api/v1/platform/card-orders[?status=&reference=]` · `/{id}` | Commandes (SUPER_ADMIN) |
 | POST | `/api/v1/platform/card-orders/{id}/confirm-payment` · `/cancel` · `/status` | Confirmer un règlement (facture et exemplaires), annuler avant paiement, faire progresser (fabrication, expédition, retrait, remise) |
@@ -294,7 +293,7 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | Méthode | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/public/plans[?scope=PERSONAL\|ORGANIZATION]` | Offres disponibles et tarifs (XOF) |
-| GET | `/api/v1/public/card-products` · `/api/v1/public/delivery-zones` | Supports de cartes physiques proposés (prix, en stock) · zones de livraison et forfaits |
+| GET | `/api/v1/public/card-products` · `/api/v1/public/delivery-zones` | Supports de cartes physiques proposés (prix) · zones de livraison et forfaits |
 | POST | `/api/v1/public/payments/{provider}/notifications` | Notification signée d'un prestataire de paiement (idempotente) : abonnements (`KC-…`) et commandes de cartes (`CMD-…`) |
 | GET | `/p/{publicId}?src=qr\|nfc` | URL permanente : enregistre le scan puis redirige vers la page publique |
 | GET | `/c/{alias}` | Alias : idem (compté comme lien) |

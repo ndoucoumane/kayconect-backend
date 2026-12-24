@@ -123,7 +123,7 @@ elyscard:
     # Consignes du prestataire manuel ({reference}, {amount}, {currency} sont remplacés).
     manual-instructions: ${ELYSCARD_BILLING_MANUAL_INSTRUCTIONS:Réglez {amount} {currency} par virement ou mobile money en indiquant la référence {reference}. Votre commande sera traitée dès réception du paiement.}
   physical-cards:
-    # Délai de règlement d'une commande de cartes : à l'échéance, ses supports réservés sont rendus au stock.
+    # Délai de règlement d'une commande de cartes : à l'échéance, elle expire.
     payment-ttl: 7d
     # Point de retrait communiqué quand une commande est prête.
     pickup-address: ${ELYSCARD_PICKUP_ADDRESS:ElysCard, Dakar, Sénégal}

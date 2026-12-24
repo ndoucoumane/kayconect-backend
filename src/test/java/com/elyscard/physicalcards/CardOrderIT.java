@@ -22,7 +22,7 @@ class CardOrderIT extends PhysicalCardTestSupport {
     @Test
     void anOrderFreezesItsAmountsReservesStockAndSendsPaymentInstructions() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 10000, 10);
+        String product = cardProduct(admin, 10000);
         UserSummary customer = createActiveUser();
         JsonNode card = personalCard(customer);
         Map<String, Object> line = item(product, 3, card);
@@ -42,11 +42,6 @@ class CardOrderIT extends PhysicalCardTestSupport {
         assertThat(order.at("/items/0/printedTitle").asText()).isEqualTo("Directrice commerciale");
         assertThat(order.at("/history/0/status").asText()).isEqualTo("PENDING_PAYMENT");
         assertThat(order.get("physicalCards")).isEmpty();
-        assertThat(stockOf(admin, product)).isEqualTo(7);
-        mockMvc.perform(get("/api/v1/platform/card-products/{code}/stock-movements", product).with(as(admin)))
-                .andExpect(jsonPath("$.content[0].kind").value("RESERVATION"))
-                .andExpect(jsonPath("$.content[0].quantity").value(-3))
-                .andExpect(jsonPath("$.content[0].orderId").value(order.get("id").asText()));
 
         MailMessage mail = mailer.lastSentTo(customer.email()).orElseThrow();
         assertThat(mail.subject()).contains(order.get("reference").asText());
@@ -59,29 +54,25 @@ class CardOrderIT extends PhysicalCardTestSupport {
     }
 
     @Test
-    void anOrderBeyondTheAvailableStockIsRefusedWithoutReservingAnything() throws Exception {
+    void ordersAreNeverLimitedByAStock() throws Exception {
         UserSummary admin = superAdmin();
-        String scarce = stockedProduct(admin, 5000, 2);
-        String plenty = stockedProduct(admin, 5000, 10);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode card = personalCard(customer);
 
-        orderRequest(customer, deliveryOrder(List.of(item(plenty, 5, card), item(scarce, 3, card))))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("OUT_OF_STOCK"));
-        assertThat(stockOf(admin, plenty)).isEqualTo(10);
-        assertThat(stockOf(admin, scarce)).isEqualTo(2);
-
-        order(customer, deliveryOrder(List.of(item(scarce, 1, card), item(scarce, 1, card))));
-        assertThat(stockOf(admin, scarce)).isZero();
-        orderRequest(customer, pickupOrder(List.of(item(scarce, 1, card))))
-                .andExpect(jsonPath("$.code").value("OUT_OF_STOCK"));
+        // Stock illimité : toute commande d'un support proposé passe, quelles que soient les quantités.
+        for (int i = 0; i < 3; i++) {
+            order(customer, deliveryOrder(List.of(item(product, 100, card), item(product, 100, card))));
+        }
+        mockMvc.perform(get("/api/v1/public/card-products"))
+                .andExpect(jsonPath("$[?(@.code == '" + product + "')].stockQuantity").isEmpty())
+                .andExpect(jsonPath("$[?(@.code == '" + product + "')].inStock").isEmpty());
     }
 
     @Test
     void ordersAreValidated() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 10);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode card = personalCard(customer);
 
@@ -111,13 +102,12 @@ class CardOrderIT extends PhysicalCardTestSupport {
         unknownProvider.put("paymentProvider", "unknown");
         orderRequest(customer, unknownProvider).andExpect(jsonPath("$.code").value("PAYMENT_PROVIDER_NOT_FOUND"));
 
-        assertThat(stockOf(admin, product)).isEqualTo(10);
     }
 
     @Test
     void onlyTheCustomersOwnNonArchivedCardsCanBePrinted() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 10);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode othersCard = personalCard(createActiveUser());
 
@@ -131,38 +121,31 @@ class CardOrderIT extends PhysicalCardTestSupport {
         orderRequest(customer, pickupOrder(List.of(item(product, 1, card))))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("CARD_ARCHIVED"));
-        assertThat(stockOf(admin, product)).isEqualTo(10);
     }
 
     @Test
     void cancelingAnUnpaidOrderReleasesItsStock() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 10);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode order = order(customer, pickupOrder(List.of(item(product, 4, personalCard(customer)))));
-        assertThat(stockOf(admin, product)).isEqualTo(6);
 
         mockMvc.perform(post("/api/v1/card-orders/{id}/cancel", order.get("id").asText()).with(as(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELED"))
                 .andExpect(jsonPath("$.instructions").doesNotExist())
                 .andExpect(jsonPath("$.history[1].status").value("CANCELED"));
-        assertThat(stockOf(admin, product)).isEqualTo(10);
-        mockMvc.perform(get("/api/v1/platform/card-products/{code}/stock-movements", product).with(as(admin)))
-                .andExpect(jsonPath("$.content[0].kind").value("RELEASE"))
-                .andExpect(jsonPath("$.content[0].quantity").value(4));
 
         mockMvc.perform(post("/api/v1/card-orders/{id}/cancel", order.get("id").asText()).with(as(customer)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("ORDER_NOT_PENDING"));
         confirmRequest(admin, order).andExpect(jsonPath("$.code").value("ORDER_NOT_PENDING"));
-        assertThat(stockOf(admin, product)).isEqualTo(10);
     }
 
     @Test
     void ordersAreIsolatedBetweenCustomers() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 10);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode order = order(customer, pickupOrder(List.of(item(product, 1, personalCard(customer)))));
         UserSummary intruder = createActiveUser();
@@ -177,6 +160,5 @@ class CardOrderIT extends PhysicalCardTestSupport {
         confirmRequest(customer, order).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/card-orders").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
-        assertThat(stockOf(admin, product)).isEqualTo(9);
     }
 }

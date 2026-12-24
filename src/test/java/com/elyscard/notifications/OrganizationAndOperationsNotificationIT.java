@@ -93,7 +93,7 @@ class OrganizationAndOperationsNotificationIT extends NotificationTestSupport {
     @Test
     void operationsAreToldOfManualPaymentsToConfirmAndOrdersToProduce() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 5);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode order = order(customer, pickupOrder(List.of(item(product, 2, personalCard(customer)))));
 

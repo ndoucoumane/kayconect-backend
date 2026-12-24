@@ -224,7 +224,6 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
         UUID userId = UUID.randomUUID();
         insertUser(userId, "db-" + userId + "@elyscard.test");
         UUID dakar = jdbcTemplate.queryForObject("select id from delivery_zones where code = 'DAKAR'", UUID.class);
-        UUID productId = jdbcTemplate.queryForObject("select id from card_products where code = 'PVC_QR'", UUID.class);
 
         assertThatThrownBy(() -> insertCardOrder(userId, "DELIVERY", dakar, null, 5000, 1000, 6000))
                 .as("une livraison a une adresse").isInstanceOf(DataIntegrityViolationException.class);
@@ -233,15 +232,6 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> insertCardOrder(userId, "PICKUP", null, null, 5000, 0, 4000))
                 .as("total = lignes + livraison").isInstanceOf(DataIntegrityViolationException.class);
         insertCardOrder(userId, "DELIVERY", dakar, "12 rue Carnot", 5000, 1000, 6000);
-
-        assertThatThrownBy(() -> jdbcTemplate.update("update card_products set stock_quantity = -1 where id = ?",
-                productId)).as("stock jamais négatif").isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbcTemplate.update("""
-                insert into stock_movements (id, product_id, kind, quantity, stock_after, occurred_at, created_at,
-                                             updated_at, version)
-                values (?, ?, 'RESERVATION', -1, 0, now(), now(), now(), 0)
-                """, UUID.randomUUID(), productId))
-                .as("une réservation désigne sa commande").isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

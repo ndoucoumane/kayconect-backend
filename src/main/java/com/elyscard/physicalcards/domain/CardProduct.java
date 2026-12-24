@@ -1,6 +1,5 @@
 package com.elyscard.physicalcards.domain;
 
-import com.elyscard.common.exception.BusinessRuleException;
 import com.elyscard.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,7 +10,7 @@ import java.util.Objects;
 
 /**
  * Support du catalogue. Code, matière et technologie sont fixes ; libellés, prix et disponibilité sont
- * modifiables par l'administration. Le stock ne change que par des mouvements ({@link StockMovement}).
+ * modifiables par l'administration. Sans stock : un support proposé se commande toujours.
  */
 @Entity
 @Table(name = "card_products")
@@ -42,9 +41,6 @@ public class CardProduct extends AuditableEntity {
     @Column(name = "currency", nullable = false, updatable = false)
     private String currency;
 
-    @Column(name = "stock_quantity", nullable = false)
-    private int stockQuantity;
-
     @Column(name = "available", nullable = false)
     private boolean available;
 
@@ -73,22 +69,6 @@ public class CardProduct extends AuditableEntity {
         this.displayOrder = settings.displayOrder();
     }
 
-    /**
-     * Applique un mouvement de stock (signé) ; le stock ne devient jamais négatif.
-     *
-     * @return stock après le mouvement
-     */
-    public int moveStock(int quantity) {
-        int after = stockQuantity + quantity;
-        if (after < 0) {
-            throw new BusinessRuleException("OUT_OF_STOCK", quantity < 0 && stockQuantity > 0
-                    ? "Stock insuffisant pour « " + name + " » (" + stockQuantity + " disponible(s))."
-                    : "« " + name + " » est en rupture de stock.");
-        }
-        this.stockQuantity = after;
-        return after;
-    }
-
     public String getCode() {
         return code;
     }
@@ -115,10 +95,6 @@ public class CardProduct extends AuditableEntity {
 
     public String getCurrency() {
         return currency;
-    }
-
-    public int getStockQuantity() {
-        return stockQuantity;
     }
 
     public boolean isAvailable() {

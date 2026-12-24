@@ -25,7 +25,7 @@ class CardOrderQueryEfficiencyIT extends PhysicalCardTestSupport {
     @Test
     void listingOrdersAndPhysicalCardsUsesAConstantNumberOfQueries() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 50);
+        String product = cardProduct(admin, 5000);
         UserSummary few = customerWithPaidOrders(admin, product, 1);
         UserSummary many = customerWithPaidOrders(admin, product, 6);
 

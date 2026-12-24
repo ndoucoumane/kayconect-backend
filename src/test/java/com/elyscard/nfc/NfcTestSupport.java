@@ -53,7 +53,7 @@ abstract class NfcTestSupport extends PhysicalCardTestSupport {
     /** Cartes physiques payées de la commande ({@code technology} NFC pour un support de test). */
     protected JsonNode paidPhysicalCards(UserSummary admin, UserSummary customer, JsonNode card, int quantity)
             throws Exception {
-        String product = stockedProduct(admin, 10000, quantity);
+        String product = cardProduct(admin, 10000);
         JsonNode order = order(customer, pickupOrder(List.of(item(product, quantity, card))));
         return ok(confirmRequest(admin, order)).get("physicalCards");
     }

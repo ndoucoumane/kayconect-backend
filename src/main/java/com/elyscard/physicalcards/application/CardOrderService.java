@@ -56,7 +56,6 @@ public class CardOrderService {
     private final OrderSettlement settlement;
     private final DeliveryZoneRepository zoneRepository;
     private final PhysicalCardRepository physicalCardRepository;
-    private final StockService stockService;
     private final CardOrderAccess access;
     private final CardDirectory cardDirectory;
     private final PaymentProviders paymentProviders;
@@ -68,7 +67,7 @@ public class CardOrderService {
 
     CardOrderService(CardOrderRepository orderRepository, CardProductRepository productRepository,
             IncludedCardGrantRepository grantRepository, OrderSettlement settlement, DeliveryZoneRepository zoneRepository, PhysicalCardRepository physicalCardRepository,
-            StockService stockService, CardOrderAccess access, CardDirectory cardDirectory,
+            CardOrderAccess access, CardDirectory cardDirectory,
             PaymentProviders paymentProviders, InvoiceService invoiceService, OrderMails mails,
             ApplicationEventPublisher eventPublisher, PhysicalCardsProperties properties, Clock clock) {
         this.orderRepository = orderRepository;
@@ -77,7 +76,6 @@ public class CardOrderService {
         this.settlement = settlement;
         this.zoneRepository = zoneRepository;
         this.physicalCardRepository = physicalCardRepository;
-        this.stockService = stockService;
         this.access = access;
         this.cardDirectory = cardDirectory;
         this.paymentProviders = paymentProviders;
@@ -107,7 +105,7 @@ public class CardOrderService {
     }
 
     /**
-     * Enregistre la commande, réserve ses supports et renvoie les consignes de règlement. Les cartes
+     * Enregistre la commande et renvoie les consignes de règlement (stock illimité). Les cartes
      * numériques liées doivent appartenir au client et ne pas être archivées.
      */
     @Transactional
@@ -122,7 +120,8 @@ public class CardOrderService {
                         .orElseThrow(() -> new BusinessRuleException("CARD_PRODUCT_NOT_AVAILABLE",
                                 "Le support « " + item.productCode() + " » n'est pas proposé.")).getId())
                 .toList();
-        Map<UUID, CardProduct> products = stockService.lockProducts(productIds.stream().distinct().toList());
+        Map<UUID, CardProduct> products = productRepository.findAllById(productIds.stream().distinct().toList())
+                .stream().collect(Collectors.toMap(CardProduct::getId, product -> product));
         List<CardOrderItem> items = new ArrayList<>();
         for (int i = 0; i < command.items().size(); i++) {
             ItemCommand item = command.items().get(i);
@@ -140,7 +139,6 @@ public class CardOrderService {
         CardOrder order = orderRepository.saveAndFlush(new CardOrder(uniqueReference(), customer.userId(),
                 customer.organizationId(), customer.actorId(), command.fulfillment(), zone, command.delivery(), items,
                 now, now.plus(properties.paymentTtl())));
-        stockService.reserve(order, products);
         PaymentProvider.PaymentInstructions instructions = provider.initiate(new PaymentProvider.PaymentRequest(
                 order.getReference(), order.getTotalAmount(), order.getCurrency(), "ElysCard — cartes physiques"));
         order.initiatedWith(provider.name(), instructions.text());
@@ -184,7 +182,7 @@ public class CardOrderService {
 
     /**
      * Commande la carte incluse : réglée aussitôt (rien à payer), elle part en fabrication comme une
-     * commande payée. Le stock du support est réservé ; s'il manque, la carte reste à commander.
+     * commande payée.
      */
     @Transactional
     public CardOrderDetails placeIncluded(UUID grantId, IncludedOrderCommand command) {
@@ -199,8 +197,7 @@ public class CardOrderService {
             throw new BusinessRuleException("INCLUDED_CARD_ALREADY_ORDERED", "Cette carte incluse a déjà été commandée.");
         }
         DeliveryZone zone = resolveZone(command.fulfillment(), command.deliveryZoneCode());
-        Map<UUID, CardProduct> products = stockService.lockProducts(List.of(grant.getProductId()));
-        CardProduct product = products.get(grant.getProductId());
+        CardProduct product = productRepository.findById(grant.getProductId()).orElseThrow();
         requireCustomerCard(customer, command.digitalCardId());
 
         Instant now = now();
@@ -208,7 +205,6 @@ public class CardOrderService {
                 customer.organizationId(), customer.actorId(), command.fulfillment(), zone, command.delivery(),
                 CardOrderItem.included(product, command.digitalCardId(), command.printedName(), command.printedTitle()),
                 now, now.plus(properties.paymentTtl())));
-        stockService.reserve(order, products);
         settlement.settle(order, now, null, null);
         grant.orderedWith(order.getId());
         grantRepository.saveAndFlush(grant);
@@ -235,14 +231,13 @@ public class CardOrderService {
         return details(order, now());
     }
 
-    /** Annule une commande non réglée et rend ses supports au stock. */
+    /** Annule une commande non réglée. */
     @Transactional
     public CardOrderDetails cancel(UUID orderId) {
         CardOrder order = orderRepository.findLockedById(orderId).orElseThrow(CardOrderAccess::orderNotFound);
         UUID actorId = access.requireReadable(order);
         Instant now = now();
         order.cancel(now, actorId, null);
-        stockService.release(order);
         return details(orderRepository.saveAndFlush(order), now);
     }
 

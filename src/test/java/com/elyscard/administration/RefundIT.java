@@ -24,17 +24,15 @@ class RefundIT extends PhysicalCardTestSupport {
     @Test
     void aPaidCardOrderIsRefundedBeforeProductionWithACreditNote() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 10000, 5);
+        String product = cardProduct(admin, 10000);
         UserSummary customer = createActiveUser();
         JsonNode order = order(customer, deliveryOrder(List.of(item(product, 2, personalCard(customer)))));
         JsonNode paid = ok(confirmRequest(admin, order));
-        assertThat(stockOf(admin, product)).isEqualTo(3);
 
         JsonNode refunded = ok(refundOrder(admin, order));
         assertThat(refunded.get("status").asText()).isEqualTo("REFUNDED");
         assertThat(refunded.get("physicalCards").findValuesAsText("status")).containsOnly("CANCELED");
         assertThat(refunded.at("/history/2/note").asText()).isEqualTo("Rupture fournisseur");
-        assertThat(stockOf(admin, product)).isEqualTo(5);
         assertThat(mailer.lastSentTo(customer.email()).orElseThrow().subject()).contains("remboursée");
 
         JsonNode creditNote = ok(mockMvc.perform(get("/api/v1/invoices/{id}", refunded.get("creditNoteId").asText())
@@ -56,7 +54,7 @@ class RefundIT extends PhysicalCardTestSupport {
     @Test
     void onlyPaidOrdersNotYetInProductionAreRefundable() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 5);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode card = personalCard(customer);
         JsonNode unpaid = order(customer, pickupOrder(List.of(item(product, 1, card))));

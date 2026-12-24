@@ -39,7 +39,6 @@ public class CardOrderAdminService {
     private final PhysicalCardRepository physicalCardRepository;
     private final CardOrderService orderService;
     private final OrderSettlement settlement;
-    private final StockService stockService;
     private final OrderMails mails;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
@@ -48,7 +47,7 @@ public class CardOrderAdminService {
     private final Clock clock;
 
     CardOrderAdminService(CardOrderRepository orderRepository, PhysicalCardRepository physicalCardRepository,
-            CardOrderService orderService, OrderSettlement settlement, StockService stockService, OrderMails mails,
+            CardOrderService orderService, OrderSettlement settlement, OrderMails mails,
             ApplicationEventPublisher eventPublisher, AuthorizationService authorizationService,
             InvoiceService invoiceService, AuditLog auditLog, Clock clock) {
         this.invoiceService = invoiceService;
@@ -57,7 +56,6 @@ public class CardOrderAdminService {
         this.physicalCardRepository = physicalCardRepository;
         this.orderService = orderService;
         this.settlement = settlement;
-        this.stockService = stockService;
         this.mails = mails;
         this.eventPublisher = eventPublisher;
         this.authorizationService = authorizationService;
@@ -101,14 +99,13 @@ public class CardOrderAdminService {
         return orderService.details(order, now);
     }
 
-    /** Annulation avant paiement ; les supports réservés sont rendus au stock. */
+    /** Annulation avant paiement. */
     @Transactional
     public CardOrderDetails cancel(UUID orderId, String reason) {
         UUID adminId = authorizationService.platformContext().userId();
         CardOrder order = requireOrder(orderId, true);
         Instant now = now();
         order.cancel(now, adminId, blankToNull(reason));
-        stockService.release(order);
         auditLog.record("CARD_ORDER_CANCELED", "CARD_ORDER", order.getId(), order.getOrganizationId(),
                 AuditLog.details("reference", order.getReference(), "reason", blankToNull(reason)));
         return orderService.details(orderRepository.saveAndFlush(order), now);
@@ -116,7 +113,7 @@ public class CardOrderAdminService {
 
     /**
      * Remboursement d'une commande réglée dont la fabrication n'a pas commencé : avoir sur sa facture,
-     * supports rendus au stock, exemplaires annulés. Le virement de remboursement est effectué hors
+     * exemplaires annulés. Le virement de remboursement est effectué hors
      * plateforme ; sa référence est conservée.
      */
     @Transactional
@@ -132,7 +129,6 @@ public class CardOrderAdminService {
                 order.getInvoiceId(), OrderSettlement.invoiceLines(order)));
         order.refund(now, adminId, blankToNull(refundReference), creditNote.id(), blankToNull(reason));
         orderRepository.saveAndFlush(order);
-        stockService.release(order);
         List<PhysicalCard> cards = physicalCardRepository.findByOrderIdOrderByItemPositionAscSerialNumberAsc(order.getId());
         cards.forEach(PhysicalCard::cancel);
         physicalCardRepository.saveAllAndFlush(cards);

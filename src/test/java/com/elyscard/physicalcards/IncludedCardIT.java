@@ -23,7 +23,6 @@ class IncludedCardIT extends PhysicalCardTestSupport {
     @Test
     void aPaidOfferGrantsItsCardWhichIsOrderedOnceForFree() throws Exception {
         UserSummary admin = superAdmin();
-        restock(admin, "PVC_NFC", 5).andExpect(status().isCreated());
         UserSummary customer = createActiveUser();
         JsonNode card = personalCard(customer);
 
@@ -40,7 +39,6 @@ class IncludedCardIT extends PhysicalCardTestSupport {
         includedOrderRequest(stranger, grantId, personalCard(stranger)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INCLUDED_CARD_NOT_FOUND"));
 
-        int stockBefore = stockOf(admin, "PVC_NFC");
         JsonNode order = created(includedOrderRequest(customer, grantId, card));
         assertThat(order.get("status").asText()).isEqualTo("PAID");
         assertThat(order.get("included").asBoolean()).isTrue();
@@ -51,7 +49,6 @@ class IncludedCardIT extends PhysicalCardTestSupport {
         assertThat(order.at("/items/0/productCode").asText()).isEqualTo("PVC_NFC");
         assertThat(order.at("/items/0/quantity").asInt()).isEqualTo(1);
         assertThat(order.get("physicalCards")).hasSize(1);
-        assertThat(stockOf(admin, "PVC_NFC")).isEqualTo(stockBefore - 1);
 
         mockMvc.perform(get("/api/v1/card-orders/included-cards").with(as(customer)))
                 .andExpect(jsonPath("$.length()").value(0));

@@ -21,7 +21,7 @@ class OrganizationCardOrderIT extends PhysicalCardTestSupport {
     @Test
     void anOwnerOrdersCardsForTheOrganizationsCards() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 10000, 20);
+        String product = cardProduct(admin, 10000);
         UserSummary owner = createActiveUser();
         UUID organizationId = createOrganization(owner);
         JsonNode card = organizationCard(owner, organizationId);
@@ -44,7 +44,7 @@ class OrganizationCardOrderIT extends PhysicalCardTestSupport {
     @Test
     void organizationOrdersRequireBillingPermissionAndTheOrganizationsOwnCards() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 10000, 20);
+        String product = cardProduct(admin, 10000);
         UserSummary owner = createActiveUser();
         UUID organizationId = createOrganization(owner);
         JsonNode card = organizationCard(owner, organizationId);
@@ -72,6 +72,5 @@ class OrganizationCardOrderIT extends PhysicalCardTestSupport {
                 .andExpect(jsonPath("$.code").value("CARD_NOT_FOUND"));
         orderRequest(owner, pickupOrder(List.of(item(product, 1, card)))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CARD_NOT_FOUND"));
-        assertThat(stockOf(admin, product)).isEqualTo(19);
     }
 }
