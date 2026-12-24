@@ -45,38 +45,18 @@ public abstract class PhysicalCardTestSupport extends ApiIntegrationTest {
     }
 
     /**
-     * Support dédié au test (stock isolé des autres tests), proposé au prix donné et réapprovisionné.
+     * Support dédié au test, proposé au prix donné (sans stock : toujours commandable).
      *
      * @return code du support
      */
-    protected String stockedProduct(UserSummary admin, long unitPrice, int stock) throws Exception {
+    protected String cardProduct(UserSummary admin, long unitPrice) throws Exception {
         String code = "T_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         mockMvc.perform(post("/api/v1/platform/card-products").with(as(admin)).contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("code", code, "material", "PVC", "technology", "NFC",
                                 "settings", Map.of("name", "Carte test " + code, "unitPrice", unitPrice,
                                         "available", true, "displayOrder", 99)))))
                 .andExpect(status().isCreated());
-        if (stock > 0) {
-            restock(admin, code, stock);
-        }
         return code;
-    }
-
-    protected ResultActions restock(UserSummary admin, String code, int quantity) throws Exception {
-        return mockMvc.perform(post("/api/v1/platform/card-products/{code}/stock-movements", code).with(as(admin))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("kind", "RESTOCK", "quantity", quantity, "note", "Livraison fournisseur"))));
-    }
-
-    protected int stockOf(UserSummary admin, String code) throws Exception {
-        JsonNode products = readJson(mockMvc.perform(get("/api/v1/platform/card-products").with(as(admin)))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        for (JsonNode product : products) {
-            if (product.get("code").asText().equals(code)) {
-                return product.get("stockQuantity").asInt();
-            }
-        }
-        throw new IllegalArgumentException("Unknown product " + code);
     }
 
     protected static Map<String, Object> item(String productCode, int quantity, JsonNode digitalCard) {

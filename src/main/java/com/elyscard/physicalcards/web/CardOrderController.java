@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -40,10 +41,31 @@ public class CardOrderController {
             + "une carte numérique du client. Avec organizationId : commande de l'organisation (BILLING_MANAGE).")
     @ApiResponse(responseCode = "403", description = "Permission BILLING_MANAGE requise")
     @ApiResponse(responseCode = "404", description = "Carte numérique, organisation ou prestataire introuvable")
-    @ApiResponse(responseCode = "422", description = "Support non proposé ou en rupture, zone non desservie, adresse "
+    @ApiResponse(responseCode = "422", description = "Support non proposé, zone non desservie, adresse "
             + "incomplète, carte archivée")
     CardOrderResponse place(@Valid @RequestBody CardOrderRequest request) {
         return CardOrderResponse.detail(orderService.place(request.toCommand()));
+    }
+
+    @GetMapping("/included-cards")
+    @Operation(summary = "Cartes incluses à commander", description = "Cartes physiques offertes par le paiement "
+            + "d'une offre (Basic, Pro, Elite) et pas encore commandées. Avec organizationId : celles de "
+            + "l'organisation (BILLING_MANAGE).")
+    @ApiResponse(responseCode = "403", description = "Permission BILLING_MANAGE requise")
+    List<IncludedCardResponse> includedCards(
+            @Parameter(description = "Organisation cliente") @RequestParam(required = false) UUID organizationId) {
+        return orderService.includedCards(organizationId).stream().map(IncludedCardResponse::from).toList();
+    }
+
+    @PostMapping("/included-cards/{grantId}")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Commander une carte incluse", description = "Un exemplaire du support offert, livraison "
+            + "offerte : la commande est réglée aussitôt et part en fabrication.")
+    @ApiResponse(responseCode = "404", description = "Carte incluse, carte numérique ou organisation introuvable")
+    @ApiResponse(responseCode = "422", description = "Carte déjà commandée, zone non desservie, "
+            + "adresse incomplète, carte archivée")
+    CardOrderResponse placeIncluded(@PathVariable UUID grantId, @Valid @RequestBody IncludedCardOrderRequest request) {
+        return CardOrderResponse.detail(orderService.placeIncluded(grantId, request.toCommand()));
     }
 
     @GetMapping
@@ -64,7 +86,7 @@ public class CardOrderController {
     }
 
     @PostMapping("/{orderId}/cancel")
-    @Operation(summary = "Annuler une commande non réglée", description = "Les supports réservés sont rendus au stock.")
+    @Operation(summary = "Annuler une commande non réglée", description = "Possible tant qu'elle n'est pas réglée.")
     @ApiResponse(responseCode = "404", description = "Commande introuvable ou inaccessible")
     @ApiResponse(responseCode = "422", description = "Commande déjà réglée, annulée ou expirée")
     CardOrderResponse cancel(@PathVariable UUID orderId) {

@@ -2,7 +2,6 @@ package com.elyscard.physicalcards.infrastructure;
 
 import com.elyscard.physicalcards.domain.CardProduct;
 import jakarta.persistence.LockModeType;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,13 +20,8 @@ public interface CardProductRepository extends JpaRepository<CardProduct, UUID> 
 
     boolean existsByCode(String code);
 
-    /** Verrouille le support pour modifier son stock ou ses réglages. */
+    /** Verrouille le support pour modifier ses réglages. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from CardProduct p where p.code = :code")
     Optional<CardProduct> findLockedByCode(@Param("code") String code);
-
-    /** Verrouille les supports dans l'ordre de leurs identifiants (sans interblocage entre commandes). */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from CardProduct p where p.id in :ids order by p.id")
-    List<CardProduct> findLockedByIdIn(@Param("ids") Collection<UUID> ids);
 }

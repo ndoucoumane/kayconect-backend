@@ -31,7 +31,6 @@ class CardCatalogIT extends PhysicalCardTestSupport {
         assertThat(byCode.get("PVC_QR").get("technology").asText()).isEqualTo("QR_ONLY");
         assertThat(byCode.get("METAL_NFC").get("material").asText()).isEqualTo("METAL");
         assertThat(byCode.get("METAL_NFC").get("unitPrice").asLong()).isEqualTo(35000);
-        assertThat(byCode.get("PVC_NFC").has("inStock")).isTrue();
         assertThat(byCode.get("PVC_NFC").has("stockQuantity")).isFalse();
 
         mockMvc.perform(get("/api/v1/public/delivery-zones"))
@@ -43,9 +42,9 @@ class CardCatalogIT extends PhysicalCardTestSupport {
     @Test
     void theAdministrationManagesProductsAndZones() throws Exception {
         UserSummary admin = superAdmin();
-        String code = stockedProduct(admin, 7000, 0);
+        String code = cardProduct(admin, 7000);
         mockMvc.perform(get("/api/v1/public/card-products"))
-                .andExpect(jsonPath("$[?(@.code == '" + code + "')].inStock").value(false));
+                .andExpect(jsonPath("$[?(@.code == '" + code + "')].unitPrice").value(7000));
 
         mockMvc.perform(put("/api/v1/platform/card-products/{code}", code).with(as(admin))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -81,45 +80,9 @@ class CardCatalogIT extends PhysicalCardTestSupport {
     }
 
     @Test
-    void stockChangesOnlyThroughRecordedMovements() throws Exception {
-        UserSummary admin = superAdmin();
-        String code = stockedProduct(admin, 5000, 0);
-
-        restock(admin, code, 50).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.kind").value("RESTOCK"))
-                .andExpect(jsonPath("$.stockAfter").value(50));
-        mockMvc.perform(post("/api/v1/platform/card-products/{code}/stock-movements", code).with(as(admin))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("kind", "ADJUSTMENT", "quantity", -3, "note", "Cartes abîmées"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.stockAfter").value(47));
-        assertThat(stockOf(admin, code)).isEqualTo(47);
-
-        mockMvc.perform(post("/api/v1/platform/card-products/{code}/stock-movements", code).with(as(admin))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("kind", "ADJUSTMENT", "quantity", -48))))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("OUT_OF_STOCK"));
-        restock(admin, code, -5).andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("STOCK_MOVEMENT_INVALID"));
-        mockMvc.perform(post("/api/v1/platform/card-products/{code}/stock-movements", code).with(as(admin))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("kind", "RESERVATION", "quantity", -1))))
-                .andExpect(status().isUnprocessableEntity());
-        assertThat(stockOf(admin, code)).isEqualTo(47);
-
-        mockMvc.perform(get("/api/v1/platform/card-products/{code}/stock-movements", code).with(as(admin)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.content[0].quantity").value(-3))
-                .andExpect(jsonPath("$.content[0].createdBy").value(admin.id().toString()));
-    }
-
-    @Test
     void catalogueAdministrationIsReservedToThePlatform() throws Exception {
         UserSummary user = createActiveUser();
         mockMvc.perform(get("/api/v1/platform/card-products").with(as(user))).andExpect(status().isForbidden());
-        restock(user, "PVC_QR", 10).andExpect(status().isForbidden());
         mockMvc.perform(put("/api/v1/platform/delivery-zones/DAKAR").with(as(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "Dakar", "fee", 0, "available", true, "displayOrder", 10))))

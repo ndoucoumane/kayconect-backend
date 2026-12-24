@@ -22,12 +22,19 @@ class PlanCatalogIT extends SubscriptionTestSupport {
     void availablePlansArePublicAndPricedInXof() throws Exception {
         mockMvc.perform(get("/api/v1/public/plans"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", hasItems("FREE", "PRO", "ORGANIZATION_FREE", "BUSINESS", "ENTERPRISE")))
+                .andExpect(jsonPath("$[*].code",
+                        hasItems("FREE", "BASIC", "PRO", "ELITE", "ORGANIZATION_FREE", "BUSINESS", "ENTERPRISE")))
                 .andExpect(jsonPath("$[?(@.code == 'PRO')].trialDays", contains(14)))
                 .andExpect(jsonPath("$[?(@.code == 'ENTERPRISE')].quoteOnly", contains(true)))
                 .andExpect(jsonPath("$[?(@.code == 'ENTERPRISE')].monthlyPrice").isEmpty())
-                .andExpect(jsonPath("$[?(@.code == 'PRO')].monthlyPrice", contains(3000)))
-                .andExpect(jsonPath("$[?(@.code == 'PRO')].yearlyPrice", contains(30000)))
+                .andExpect(jsonPath("$[?(@.code == 'PRO')].monthlyPrice").isEmpty())
+                .andExpect(jsonPath("$[?(@.code == 'BASIC')].yearlyPrice", contains(9900)))
+                .andExpect(jsonPath("$[?(@.code == 'PRO')].yearlyPrice", contains(14900)))
+                .andExpect(jsonPath("$[?(@.code == 'ELITE')].yearlyPrice", contains(34900)))
+                .andExpect(jsonPath("$[?(@.code == 'BASIC')].includedCardProductCode", contains("PVC_NFC")))
+                .andExpect(jsonPath("$[?(@.code == 'PRO')].includedCardProductCode", contains("PVC_NFC")))
+                .andExpect(jsonPath("$[?(@.code == 'ELITE')].includedCardProductCode", contains("PREMIUM_NFC")))
+                .andExpect(jsonPath("$[?(@.code == 'FREE')].includedCardProductCode").isEmpty())
                 .andExpect(jsonPath("$[?(@.code == 'PRO')].currency", contains("XOF")))
                 .andExpect(jsonPath("$[?(@.code == 'BUSINESS')].perSeat", contains(true)))
                 .andExpect(jsonPath("$[?(@.code == 'BUSINESS')].monthlyPrice", contains(2500)))
@@ -53,12 +60,12 @@ class PlanCatalogIT extends SubscriptionTestSupport {
                     .andExpect(jsonPath("$.maxCards").value(6))
                     .andExpect(jsonPath("$.available").value(true));
 
-            settings.put("monthlyPrice", null);
+            settings.put("yearlyPrice", null);
             updatePlan(admin, "PRO", settings)
                     .andExpect(status().isUnprocessableEntity())
                     .andExpect(jsonPath("$.code").value("PLAN_INVALID"));
 
-            settings.put("monthlyPrice", 3500);
+            settings.put("yearlyPrice", 14900);
             settings.put("maxSeats", 10);
             updatePlan(admin, "PRO", settings).andExpect(jsonPath("$.code").value("PLAN_INVALID"));
 
@@ -67,7 +74,7 @@ class PlanCatalogIT extends SubscriptionTestSupport {
             updatePlan(admin, "PRO", settings).andExpect(status().isOk());
             mockMvc.perform(get("/api/v1/public/plans"))
                     .andExpect(jsonPath("$[*].code", not(hasItems("PRO"))));
-            checkoutRequest(createActiveUser(), null, "PRO", "MONTHLY", null)
+            checkoutRequest(createActiveUser(), null, "PRO", "YEARLY", null)
                     .andExpect(status().isUnprocessableEntity())
                     .andExpect(jsonPath("$.code").value("PLAN_NOT_PURCHASABLE"));
         } finally {

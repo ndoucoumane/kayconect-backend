@@ -60,7 +60,7 @@ public class PlatformCardOrderController {
     }
 
     @PostMapping("/{orderId}/cancel")
-    @Operation(summary = "Annuler une commande non réglée", description = "Les supports réservés sont rendus au stock.")
+    @Operation(summary = "Annuler une commande non réglée", description = "Possible tant qu'elle n'est pas réglée.")
     @ApiResponse(responseCode = "404", description = "Commande introuvable")
     @ApiResponse(responseCode = "422", description = "Commande déjà réglée, annulée ou expirée")
     CardOrderResponse cancel(@PathVariable UUID orderId, @Valid @RequestBody(required = false) CancelOrderRequest request) {
@@ -70,7 +70,7 @@ public class PlatformCardOrderController {
 
     @PostMapping("/{orderId}/refund")
     @Operation(summary = "Rembourser une commande réglée", description = "Avant fabrication (statut PAID) : avoir sur la "
-            + "facture, supports rendus au stock, exemplaires annulés, client prévenu.")
+            + "facture, exemplaires annulés, client prévenu.")
     @ApiResponse(responseCode = "404", description = "Commande introuvable")
     @ApiResponse(responseCode = "422", description = "Commande non réglée ou déjà en fabrication")
     CardOrderResponse refund(@PathVariable UUID orderId, @Valid @RequestBody(required = false) RefundOrderRequest request) {

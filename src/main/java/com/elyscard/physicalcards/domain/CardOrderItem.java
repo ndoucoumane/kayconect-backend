@@ -55,6 +55,15 @@ public class CardOrderItem {
         this.printedTitle = printedTitle;
     }
 
+    /** Exemplaire unique offert avec une offre (prix nul). */
+    public static CardOrderItem included(CardProduct product, UUID digitalCardId, String printedName,
+            String printedTitle) {
+        CardOrderItem item = new CardOrderItem(product, 1, digitalCardId, printedName, printedTitle);
+        item.unitPrice = 0;
+        item.amount = 0;
+        return item;
+    }
+
     public UUID getProductId() {
         return productId;
     }

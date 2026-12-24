@@ -46,7 +46,6 @@ class NfcLifecycleIT extends NfcTestSupport {
     @Test
     void aQrOnlyPhysicalCardHasNoChip() throws Exception {
         UserSummary admin = superAdmin();
-        restock(admin, "PVC_QR", 1).andExpect(status().isCreated());
         UserSummary owner = createActiveUser();
         JsonNode card = personalCard(owner);
         JsonNode order = order(owner, pickupOrder(List.of(item("PVC_QR", 1, card))));

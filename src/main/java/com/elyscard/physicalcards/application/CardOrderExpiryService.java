@@ -15,9 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tâche planifiée : les commandes non réglées à leur échéance expirent et rendent leurs supports au
- * stock. Le statut effectif ne dépend pas de cette tâche (une commande échue n'est plus payable) ; elle
- * libère le stock. Protégée par un verrou PostgreSQL.
+ * Tâche planifiée : les commandes non réglées à leur échéance passent au statut expiré. Le statut
+ * effectif ne dépend pas de cette tâche (une commande échue n'est plus payable). Protégée par un verrou
+ * PostgreSQL.
  */
 @Service
 public class CardOrderExpiryService {
@@ -25,14 +25,11 @@ public class CardOrderExpiryService {
     private static final Logger log = LoggerFactory.getLogger(CardOrderExpiryService.class);
 
     private final CardOrderRepository orderRepository;
-    private final StockService stockService;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    CardOrderExpiryService(CardOrderRepository orderRepository, StockService stockService, JdbcTemplate jdbc,
-            Clock clock) {
+    CardOrderExpiryService(CardOrderRepository orderRepository, JdbcTemplate jdbc, Clock clock) {
         this.orderRepository = orderRepository;
-        this.stockService = stockService;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -61,7 +58,6 @@ public class CardOrderExpiryService {
             CardOrder order = orderRepository.findLockedById(orderId).orElseThrow();
             if (order.getStatus() == CardOrderStatus.PENDING_PAYMENT && !order.isPendingAt(now)) {
                 order.expire(now);
-                stockService.release(order);
                 orderRepository.save(order);
                 expired++;
             }

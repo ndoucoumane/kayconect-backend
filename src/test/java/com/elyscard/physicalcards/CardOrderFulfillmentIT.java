@@ -31,8 +31,8 @@ class CardOrderFulfillmentIT extends PhysicalCardTestSupport {
     @Test
     void aPaidOrderIsInvoicedProducedShippedAndDelivered() throws Exception {
         UserSummary admin = superAdmin();
-        String nfc = stockedProduct(admin, 10000, 10);
-        String qr = stockedProduct(admin, 5000, 10);
+        String nfc = cardProduct(admin, 10000);
+        String qr = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode card = personalCard(customer);
         JsonNode order = order(customer, deliveryOrder(List.of(item(nfc, 2, card), item(qr, 1, card))));
@@ -92,13 +92,12 @@ class CardOrderFulfillmentIT extends PhysicalCardTestSupport {
         mockMvc.perform(get("/api/v1/physical-cards").with(as(customer)))
                 .andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.content[0].digitalCardId").value(card.get("id").asText()));
-        assertThat(stockOf(admin, nfc)).isEqualTo(8);
     }
 
     @Test
     void aPickupOrderIsMadeAvailableAtThePickupPoint() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 5);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode order = order(customer, pickupOrder(List.of(item(product, 1, personalCard(customer)))));
         assertThat(order.get("deliveryFee").asLong()).isZero();
@@ -118,10 +117,9 @@ class CardOrderFulfillmentIT extends PhysicalCardTestSupport {
     @Test
     void unpaidOrdersExpireAndReleaseTheirStock() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 5);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         JsonNode order = order(customer, pickupOrder(List.of(item(product, 2, personalCard(customer)))));
-        assertThat(stockOf(admin, product)).isEqualTo(3);
 
         clock.advance(Duration.ofDays(7).plusMinutes(1));
         mockMvc.perform(get("/api/v1/card-orders/{id}", order.get("id").asText()).with(as(customer)))
@@ -130,18 +128,16 @@ class CardOrderFulfillmentIT extends PhysicalCardTestSupport {
         confirmRequest(admin, order).andExpect(jsonPath("$.code").value("ORDER_NOT_PENDING"));
 
         assertThat(expiryService.run()).isGreaterThanOrEqualTo(1);
-        assertThat(stockOf(admin, product)).isEqualTo(5);
         mockMvc.perform(get("/api/v1/platform/card-orders").param("reference", order.get("reference").asText())
                         .with(as(admin)))
                 .andExpect(jsonPath("$.content[0].status").value("EXPIRED"));
         expiryService.run();
-        assertThat(stockOf(admin, product)).isEqualTo(5);
     }
 
     @Test
     void anOnlinePaymentNotificationSettlesTheOrderOnce() throws Exception {
         UserSummary admin = superAdmin();
-        String product = stockedProduct(admin, 5000, 5);
+        String product = cardProduct(admin, 5000);
         UserSummary customer = createActiveUser();
         Map<String, Object> body = pickupOrder(List.of(item(product, 2, personalCard(customer))));
         body.put("paymentProvider", "testpay");

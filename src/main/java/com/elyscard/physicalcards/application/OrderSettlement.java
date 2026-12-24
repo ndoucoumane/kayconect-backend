@@ -57,7 +57,9 @@ class OrderSettlement {
      */
     void settle(CardOrder order, Instant now, String externalReference, UUID confirmedBy) {
         order.markPaid(now, externalReference, confirmedBy);
-        order.invoicedBy(invoiceService.issue(invoiceDraft(order)).id());
+        if (order.getTotalAmount() > 0) {
+            order.invoicedBy(invoiceService.issue(invoiceDraft(order)).id());
+        }
         orderRepository.saveAndFlush(order);
         physicalCardRepository.saveAll(physicalCards(order));
         physicalCardRepository.flush();

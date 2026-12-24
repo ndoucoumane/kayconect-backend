@@ -2,6 +2,7 @@ package com.elyscard.subscriptions.application;
 
 import com.elyscard.invoicing.InvoiceDraft;
 import com.elyscard.invoicing.InvoiceService;
+import com.elyscard.subscriptions.IncludedCardGranted;
 import com.elyscard.subscriptions.domain.BillingPeriod;
 import com.elyscard.subscriptions.domain.BillingSubject;
 import com.elyscard.subscriptions.domain.Payment;
@@ -84,6 +85,10 @@ class SubscriptionActivator {
         paymentRepository.saveAndFlush(payment);
         Subscription saved = subscriptionRepository.saveAndFlush(subscription);
 
+        if (!renewal && plan.getIncludedCardProductCode() != null && payment.getPrice() > 0) {
+            eventPublisher.publishEvent(new IncludedCardGranted(payment.getId(), subject.userId(),
+                    subject.organizationId(), plan.getIncludedCardProductCode(), plan.getName()));
+        }
         eventPublisher.publishEvent(mails.activated(saved, plan));
         return saved;
     }

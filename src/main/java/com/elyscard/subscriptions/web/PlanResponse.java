@@ -19,8 +19,11 @@ public record PlanResponse(
         @Schema(description = "Jours de statistiques consultables ; absent : sans limite propre à l'offre")
         Integer analyticsHistoryDays,
         @Schema(description = "Jours d'essai gratuit ; absent : pas d'essai") Integer trialDays,
-        @Schema(description = "Prix mensuel (par siège le cas échéant), en unités de la devise") Long monthlyPrice,
+        @Schema(description = "Prix mensuel (par siège le cas échéant), en unités de la devise ; absent : à l'année seulement")
+        Long monthlyPrice,
         Long yearlyPrice,
+        @Schema(description = "Support de carte physique offert à la souscription ; absent : aucun", example = "PVC_NFC")
+        String includedCardProductCode,
         @Schema(example = "XOF") String currency,
         @Schema(description = "Administration uniquement") Boolean available,
         @Schema(description = "Administration uniquement") Integer displayOrder) {
@@ -37,7 +40,7 @@ public record PlanResponse(
         return new PlanResponse(plan.getCode(), plan.getScope(), plan.getName(), plan.getDescription(), plan.isFree(),
                 plan.isPerSeat(), plan.isQuoteOnly(), plan.getMaxProfiles(), plan.getMaxCards(), plan.getMaxSeats(),
                 plan.isPremiumTemplates(), plan.getAnalyticsHistoryDays(), plan.getTrialDays(), plan.getMonthlyPrice(),
-                plan.getYearlyPrice(), plan.getCurrency(),
+                plan.getYearlyPrice(), plan.getIncludedCardProductCode(), plan.getCurrency(),
                 administration ? plan.isAvailable() : null, administration ? plan.getDisplayOrder() : null);
     }
 }

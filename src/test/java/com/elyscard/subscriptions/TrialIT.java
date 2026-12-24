@@ -60,14 +60,14 @@ class TrialIT extends SubscriptionTestSupport {
         trialRequest(user, null, "PRO", null).andExpect(status().isCreated());
         clock.advance(Duration.ofDays(3));
 
-        JsonNode payment = checkout(user, null, "PRO", "MONTHLY", null);
+        JsonNode payment = checkout(user, null, "PRO", "YEARLY", null);
         assertThat(payment.get("kind").asText()).isEqualTo("NEW");
         assertThat(payment.get("credit").asLong()).isZero();
         JsonNode paid = confirm(payment);
 
         JsonNode overview = overview(user, null);
         assertThat(overview.get("trial").asBoolean()).isFalse();
-        assertThat(overview.get("billingPeriod").asText()).isEqualTo("MONTHLY");
+        assertThat(overview.get("billingPeriod").asText()).isEqualTo("YEARLY");
         assertThat(overview.get("currentPeriodStart").asText()).isEqualTo(paid.get("periodStart").asText());
         assertThat(overview.get("cancelAtPeriodEnd").asBoolean()).isFalse();
     }

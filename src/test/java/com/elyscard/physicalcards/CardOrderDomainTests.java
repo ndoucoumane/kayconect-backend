@@ -78,16 +78,6 @@ class CardOrderDomainTests {
                 .isInstanceOf(BusinessRuleException.class);
     }
 
-    @Test
-    void stockNeverBecomesNegative() {
-        assertThat(product.moveStock(5)).isEqualTo(5);
-        assertThat(product.moveStock(-5)).isZero();
-        assertThatThrownBy(() -> product.moveStock(-1))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("rupture");
-        assertThat(product.getStockQuantity()).isZero();
-    }
-
     private CardOrder deliveryOrder(int quantity) {
         return new CardOrder("CMD-TEST0001", USER, null, USER, Fulfillment.DELIVERY, dakar,
                 new DeliveryDetails("Awa Diop", "+221771234567", "12 rue Carnot", "Dakar", "SN", null),

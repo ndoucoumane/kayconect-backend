@@ -96,11 +96,13 @@ public abstract class ApiIntegrationTest extends AbstractIntegrationTest {
     /**
      * Commande puis paiement confirmé par l'administration (prestataire manuel), comme en production.
      *
-     * @param organizationId {@code null} : offre personnelle de {@code actor}
+     * @param organizationId {@code null} : offre personnelle de {@code actor}, souscrite à l'année (seule période
+     *                       des offres personnelles)
      */
     protected void subscribe(UserSummary actor, UUID organizationId, String planCode, Integer seats) throws Exception {
+        BillingPeriod period = organizationId == null ? BillingPeriod.YEARLY : BillingPeriod.MONTHLY;
         PaymentView payment = runAs(actor,
-                () -> subscriptionService.checkout(organizationId, planCode, BillingPeriod.MONTHLY, seats, null));
+                () -> subscriptionService.checkout(organizationId, planCode, period, seats, null));
         UserSummary admin = userService.changePlatformRole(createActiveUser().id(), PlatformRole.SUPER_ADMIN);
         runAs(admin, () -> paymentAdminService.confirm(payment.payment().getId(), null));
     }

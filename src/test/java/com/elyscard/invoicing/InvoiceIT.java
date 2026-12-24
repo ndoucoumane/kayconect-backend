@@ -29,8 +29,8 @@ class InvoiceIT extends ApiIntegrationTest {
         UserSummary user = createProUser();
         JsonNode first = onlyInvoice(user);
         assertThat(first.get("number").asText()).matches("KC-\\d{4}-\\d{6}");
-        assertThat(first.get("totalAmount").asLong()).isEqualTo(3000);
-        assertThat(first.get("netAmount").asLong()).isEqualTo(3000);
+        assertThat(first.get("totalAmount").asLong()).isEqualTo(14900);
+        assertThat(first.get("netAmount").asLong()).isEqualTo(14900);
         assertThat(first.get("taxAmount").asLong()).isZero();
         assertThat(first.at("/seller/name").asText()).isEqualTo("ElysCard");
         assertThat(first.at("/customer/name").asText()).isEqualTo("Awa Diop");
@@ -40,9 +40,9 @@ class InvoiceIT extends ApiIntegrationTest {
         mockMvc.perform(get("/api/v1/invoices/{id}", invoiceId).with(as(user)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lines.length()").value(1))
-                .andExpect(jsonPath("$.lines[0].amount").value(3000))
+                .andExpect(jsonPath("$.lines[0].amount").value(14900))
                 .andExpect(jsonPath("$.lines[0].description").value(startsWith(
-                        "Abonnement ElysCard Pro (mensuel) du ")));
+                        "Abonnement ElysCard Pro (annuel) du ")));
         mockMvc.perform(get("/api/v1/subscriptions/me/payments").with(as(user)))
                 .andExpect(jsonPath("$.content[0].invoiceId").value(invoiceId));
 
@@ -54,10 +54,11 @@ class InvoiceIT extends ApiIntegrationTest {
                 .andReturn().getResponse().getContentAsByteArray();
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertThat(new PDFTextStripper().getText(document))
-                    .contains("FACTURE " + first.get("number").asText(), "Awa Diop", "Total TTC : 3 000 XOF");
+                    .contains("FACTURE " + first.get("number").asText(), "Awa Diop", "Total TTC : 14 900 XOF");
         }
 
-        PaymentView change = runAs(user, () -> subscriptionService.checkout(null, "PRO", BillingPeriod.YEARLY, null, null));
+        PaymentView change = runAs(user,
+                () -> subscriptionService.checkout(null, "ELITE", BillingPeriod.YEARLY, null, null));
         confirmAsAdmin(change);
         JsonNode second = readJson(mockMvc.perform(get("/api/v1/invoices").with(as(user)))
                 .andReturn().getResponse().getContentAsString()).at("/content/0");
@@ -69,7 +70,7 @@ class InvoiceIT extends ApiIntegrationTest {
         assertThat(detail.get("totalAmount").asLong()).isEqualTo(change.payment().getAmount());
 
         PaymentView downgrade = runAs(user,
-                () -> subscriptionService.checkout(null, "PRO", BillingPeriod.MONTHLY, null, null));
+                () -> subscriptionService.checkout(null, "BASIC", BillingPeriod.YEARLY, null, null));
         assertThat(downgrade.payment().getAmount()).as("crédit supérieur au prix : effet immédiat").isZero();
         assertThat(downgrade.payment().getInvoiceId()).isNull();
         mockMvc.perform(get("/api/v1/invoices").with(as(user))).andExpect(jsonPath("$.totalElements").value(2));
