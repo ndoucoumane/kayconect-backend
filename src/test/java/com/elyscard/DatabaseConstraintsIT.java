@@ -286,9 +286,9 @@ class DatabaseConstraintsIT extends AbstractIntegrationTest {
         jdbcTemplate.update("""
                 insert into card_orders (id, reference, user_id, requested_by, status, fulfillment, delivery_zone_id,
                     delivery_zone_name, recipient_name, recipient_phone, address_line, city, country_code, items_amount,
-                    delivery_fee, total_amount, currency, provider, expires_at, created_at, updated_at, version)
+                    delivery_fee, total_amount, included, currency, provider, expires_at, created_at, updated_at, version)
                 values (?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, 'Awa Diop', '+221771234567', ?, 'Dakar', 'SN', ?, ?, ?,
-                    'XOF', 'MANUAL', now(), now(), now(), 0)
+                    FALSE, 'XOF', 'MANUAL', now(), now(), now(), 0)
                 """, UUID.randomUUID(), "CMD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(), userId,
                 userId, fulfillment, zoneId, zoneId == null ? null : "Dakar", addressLine, items, fee, total);
     }

@@ -69,6 +69,10 @@ public class Plan extends AuditableEntity {
     @Column(name = "yearly_price")
     private Long yearlyPrice;
 
+    /** Support de carte physique offert à chaque souscription payée, ou {@code null}. */
+    @Column(name = "included_card_product_code", updatable = false)
+    private String includedCardProductCode;
+
     @Column(name = "currency", nullable = false, updatable = false)
     private String currency;
 
@@ -87,7 +91,8 @@ public class Plan extends AuditableEntity {
      * @param maxSeats             organisation sans facturation par siège uniquement
      * @param analyticsHistoryDays {@code null} : pas de limite propre à l'offre
      * @param trialDays            offres payantes à tarif public uniquement ; {@code null} : pas d'essai
-     * @param monthlyPrice         offres payantes à tarif public uniquement, comme {@code yearlyPrice}
+     * @param monthlyPrice         offres payantes à tarif public uniquement ; {@code null} : offre à l'année seulement
+     * @param yearlyPrice          offres payantes à tarif public uniquement
      */
     public record Settings(String name, String description, int maxProfiles, int maxCards, Integer maxSeats,
             boolean premiumTemplates, Integer analyticsHistoryDays, Integer trialDays, Long monthlyPrice,
@@ -96,9 +101,9 @@ public class Plan extends AuditableEntity {
 
     public void update(Settings settings) {
         boolean priced = !free && !quoteOnly;
-        if (priced != (settings.monthlyPrice() != null) || priced != (settings.yearlyPrice() != null)) {
+        if (priced != (settings.yearlyPrice() != null) || (!priced && settings.monthlyPrice() != null)) {
             throw new BusinessRuleException("PLAN_INVALID", priced
-                    ? "Une offre payante a un tarif mensuel et annuel."
+                    ? "Une offre payante a un tarif annuel."
                     : "Une offre gratuite ou sur devis n'a pas de tarif public.");
         }
         if (!priced && settings.trialDays() != null) {
@@ -132,8 +137,17 @@ public class Plan extends AuditableEntity {
         if (free || quoteOnly) {
             throw new IllegalStateException("Plan " + code + " has no public price");
         }
+        if (!offers(period)) {
+            throw new BusinessRuleException("BILLING_PERIOD_NOT_OFFERED",
+                    "L'offre " + name + " n'est proposée qu'à l'année.");
+        }
         long unit = period == BillingPeriod.MONTHLY ? monthlyPrice : yearlyPrice;
         return perSeat ? Math.multiplyExact(unit, seats) : unit;
+    }
+
+    /** Période souscriptible : l'annuel pour toute offre payante, le mensuel si elle a un tarif mensuel. */
+    public boolean offers(BillingPeriod period) {
+        return period == BillingPeriod.YEARLY || monthlyPrice != null;
     }
 
     public int profileLimit(int seats) {
@@ -202,6 +216,10 @@ public class Plan extends AuditableEntity {
 
     public Integer getAnalyticsHistoryDays() {
         return analyticsHistoryDays;
+    }
+
+    public String getIncludedCardProductCode() {
+        return includedCardProductCode;
     }
 
     public Long getMonthlyPrice() {

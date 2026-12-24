@@ -20,14 +20,14 @@ class SubscriptionLifecycleIT extends SubscriptionTestSupport {
     @Autowired
     private SubscriptionLifecycleService lifecycleService;
 
-    /** Période mensuelle de 28 à 31 jours, délai de grâce et rappel de 7 jours. */
+    /** Période annuelle de 365 ou 366 jours, délai de grâce et rappel de 7 jours. */
     @Test
     void renewalIsRemindedOnceBeforeTheEndThenTheEndIsNotifiedOnce() throws Exception {
         UserSummary user = createProUser();
         lifecycleService.run();
         assertThat(subjects(user)).doesNotContain(REMINDER);
 
-        clock.advance(Duration.ofDays(25));
+        clock.advance(Duration.ofDays(360));
         lifecycleService.run();
         lifecycleService.run();
         assertThat(subjects(user)).containsOnlyOnce(REMINDER);
@@ -49,7 +49,7 @@ class SubscriptionLifecycleIT extends SubscriptionTestSupport {
         UserSummary user = createProUser();
         mockMvc.perform(post("/api/v1/subscriptions/me/cancel").with(as(user))).andExpect(status().isOk());
 
-        clock.advance(Duration.ofDays(25));
+        clock.advance(Duration.ofDays(360));
         lifecycleService.run();
         assertThat(subjects(user)).doesNotContain(REMINDER);
 

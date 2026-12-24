@@ -24,7 +24,7 @@ class PaymentNotificationIT extends SubscriptionTestSupport {
     @Test
     void aSucceededPaymentIsAppliedOnceWhateverTheNumberOfDeliveries() throws Exception {
         UserSummary user = createActiveUser();
-        JsonNode payment = readJson(checkoutRequest(user, null, "PRO", "MONTHLY", null, "testpay")
+        JsonNode payment = readJson(checkoutRequest(user, null, "PRO", "YEARLY", null, "testpay")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.provider").value(TestPaymentProvider.NAME))
                 .andReturn().getResponse().getContentAsString());
@@ -32,13 +32,13 @@ class PaymentNotificationIT extends SubscriptionTestSupport {
         String reference = payment.get("reference").asText();
         String eventId = "evt-" + UUID.randomUUID();
 
-        notification(event(eventId, reference, "SUCCEEDED", 3000)).andExpect(status().isOk())
+        notification(event(eventId, reference, "SUCCEEDED", 14900)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("APPLIED"));
         JsonNode applied = overview(user, null);
         assertThat(applied.at("/plan/code").asText()).isEqualTo("PRO");
 
-        notification(event(eventId, reference, "SUCCEEDED", 3000)).andExpect(jsonPath("$.result").value("DUPLICATE"));
-        notification(event("evt-" + UUID.randomUUID(), reference, "SUCCEEDED", 3000))
+        notification(event(eventId, reference, "SUCCEEDED", 14900)).andExpect(jsonPath("$.result").value("DUPLICATE"));
+        notification(event("evt-" + UUID.randomUUID(), reference, "SUCCEEDED", 14900))
                 .andExpect(jsonPath("$.result").value("ALREADY_PAID"));
 
         JsonNode afterRetries = overview(user, null);
@@ -52,27 +52,27 @@ class PaymentNotificationIT extends SubscriptionTestSupport {
     @Test
     void failuresAndInconsistentNotificationsLeaveTheOrderPayable() throws Exception {
         UserSummary user = createActiveUser();
-        String reference = checkout(user, null, "PRO", "MONTHLY", null).get("reference").asText();
-        notification(event("evt-" + UUID.randomUUID(), reference, "SUCCEEDED", 3000))
+        String reference = checkout(user, null, "PRO", "YEARLY", null).get("reference").asText();
+        notification(event("evt-" + UUID.randomUUID(), reference, "SUCCEEDED", 14900))
                 .andExpect(jsonPath("$.result").value("REJECTED"));
 
-        String onlineReference = readJson(checkoutRequest(user, null, "PRO", "MONTHLY", null, TestPaymentProvider.NAME)
+        String onlineReference = readJson(checkoutRequest(user, null, "PRO", "YEARLY", null, TestPaymentProvider.NAME)
                 .andReturn().getResponse().getContentAsString()).get("reference").asText();
-        notification(event("evt-" + UUID.randomUUID(), onlineReference, "FAILED", 3000))
+        notification(event("evt-" + UUID.randomUUID(), onlineReference, "FAILED", 14900))
                 .andExpect(jsonPath("$.result").value("FAILURE_RECORDED"));
         notification(event("evt-" + UUID.randomUUID(), onlineReference, "SUCCEEDED", 300))
                 .andExpect(jsonPath("$.result").value("REJECTED"));
-        notification(event("evt-" + UUID.randomUUID(), "KC-UNKNOWN0", "SUCCEEDED", 3000))
+        notification(event("evt-" + UUID.randomUUID(), "KC-UNKNOWN0", "SUCCEEDED", 14900))
                 .andExpect(jsonPath("$.result").value("REJECTED"));
         assertThat(overview(user, null).at("/pendingPayment/reference").asText()).isEqualTo(onlineReference);
 
-        notification(event("evt-" + UUID.randomUUID(), onlineReference, "SUCCEEDED", 3000))
+        notification(event("evt-" + UUID.randomUUID(), onlineReference, "SUCCEEDED", 14900))
                 .andExpect(jsonPath("$.result").value("APPLIED"));
     }
 
     @Test
     void notificationsMustBeAuthenticAndAddressedToAKnownOnlineProvider() throws Exception {
-        byte[] body = event("evt-" + UUID.randomUUID(), "KC-UNKNOWN0", "SUCCEEDED", 3000);
+        byte[] body = event("evt-" + UUID.randomUUID(), "KC-UNKNOWN0", "SUCCEEDED", 14900);
         mockMvc.perform(post("/api/v1/public/payments/testpay/notifications").contentType(MediaType.APPLICATION_JSON)
                         .content(body).header(TestPaymentProvider.SIGNATURE_HEADER, "0".repeat(64)))
                 .andExpect(status().isUnauthorized())
@@ -86,7 +86,7 @@ class PaymentNotificationIT extends SubscriptionTestSupport {
         mockMvc.perform(post("/api/v1/public/payments/manual/notifications").contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isNotFound());
-        checkoutRequest(createActiveUser(), null, "PRO", "MONTHLY", null, "unknown")
+        checkoutRequest(createActiveUser(), null, "PRO", "YEARLY", null, "unknown")
                 .andExpect(jsonPath("$.code").value("PAYMENT_PROVIDER_NOT_FOUND"));
     }
 

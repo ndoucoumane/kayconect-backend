@@ -109,9 +109,9 @@ class OrganizationAndOperationsNotificationIT extends NotificationTestSupport {
         UserSummary subscriber = createActiveUser();
         mockMvc.perform(post("/api/v1/subscriptions/me/checkout").with(as(subscriber))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("planCode", "PRO", "billingPeriod", "MONTHLY"))))
+                        .content(json(Map.of("planCode", "PRO", "billingPeriod", "YEARLY"))))
                 .andExpect(status().isCreated());
-        assertThat(mailer.lastSentTo(OPS).orElseThrow().text()).contains("Pro").contains("3 000 XOF");
+        assertThat(mailer.lastSentTo(OPS).orElseThrow().text()).contains("Pro").contains("14 900 XOF");
 
         int opsMails = mailer.sentTo(OPS).size();
         UserSummary onlineCustomer = createActiveUser();

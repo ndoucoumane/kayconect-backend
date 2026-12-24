@@ -138,7 +138,7 @@ Graphe de dépendances (vérifié par `ModularityTests`) :
 `payments → common` : chaque module vendeur implémente son port `PayableOrders` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
 `subscriptions → payments, invoicing, cards, profiles, design, memberships, analytics, organizations, authorization, identity, notifications, common` :
 il implémente les ports de limites déclarés par ces modules, qui n'en dépendent pas ([ADR 0012](docs/adr/0012-subscriptions.md)).
-`physicalcards → payments, invoicing, cards, authorization, identity, notifications, common` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
+`physicalcards → payments, invoicing, cards, subscriptions (événement `IncludedCardGranted`), authorization, identity, notifications, common` ([ADR 0014](docs/adr/0014-physical-card-orders.md)).
 `nfc → physicalcards, cards, authorization, common` ([ADR 0015](docs/adr/0015-nfc.md)).
 `notifications → mailing, identity, authorization, common` : les modules qui notifient (authentication, memberships,
 cards, contacts, subscriptions, physicalcards) en dépendent, jamais l'inverse ([ADR 0016](docs/adr/0016-notifications.md)).
@@ -251,6 +251,7 @@ Les départs (`MembershipEnded`) sont propagés par événement ([ADR 0009](docs
 | POST | `/api/v1/card-orders` | Commander des cartes (réglées d'avance) : supports, quantités, carte numérique liée et mentions imprimées par ligne, livraison (zone) ou retrait ; réserve le stock, renvoie référence et consignes |
 | GET | `/api/v1/card-orders[?organizationId=]` · `/{id}` | Mes commandes ou celles de l'organisation (`BILLING_MANAGE`) · détail et suivi (lignes, statuts, facture, exemplaires) |
 | POST | `/api/v1/card-orders/{id}/cancel` | Annuler une commande non réglée (stock rendu) |
+| GET · POST | `/api/v1/card-orders/included-cards` · `/{grantId}` | Cartes NFC offertes par une offre payée (Basic, Pro, Elite) · les commander gratuitement (un exemplaire, livraison offerte, réglée aussitôt) |
 | GET | `/api/v1/physical-cards[?organizationId=]` | Mes cartes physiques : numéro de série, carte numérique liée, URL portée, statut |
 | GET / POST / PUT | `/api/v1/platform/card-products[/{code}]` | Supports : matière, technologie, prix, disponibilité, stock (SUPER_ADMIN) |
 | GET · POST | `/api/v1/platform/card-products/{code}/stock-movements` | Historique du stock · réapprovisionnement ou ajustement (SUPER_ADMIN) |

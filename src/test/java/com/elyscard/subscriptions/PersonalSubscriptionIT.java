@@ -46,19 +46,19 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
         mockMvc.perform(get("/api/v1/design/templates/elyscard-nuit").with(as(user)))
                 .andExpect(jsonPath("$.accessible").value(false));
 
-        JsonNode payment = checkout(user, null, "PRO", "MONTHLY", null);
+        JsonNode payment = checkout(user, null, "PRO", "YEARLY", null);
         String reference = payment.get("reference").asText();
         assertThat(reference).matches("KC-[2-9A-HJ-NP-Z]{8}");
         assertThat(payment.get("kind").asText()).isEqualTo("NEW");
-        assertThat(payment.get("amount").asLong()).isEqualTo(3000);
+        assertThat(payment.get("amount").asLong()).isEqualTo(14900);
         assertThat(payment.get("credit").asLong()).isZero();
         assertThat(payment.get("currency").asText()).isEqualTo("XOF");
         assertThat(payment.get("status").asText()).isEqualTo("PENDING");
         assertThat(payment.get("provider").asText()).isEqualTo("MANUAL");
-        assertThat(payment.get("instructions").asText()).contains(reference, "3 000 XOF");
+        assertThat(payment.get("instructions").asText()).contains(reference, "14 900 XOF");
         MailMessage order = mailer.lastSentTo(user.email()).orElseThrow();
         assertThat(order.subject()).contains(reference);
-        assertThat(order.text()).contains("3 000 XOF", reference);
+        assertThat(order.text()).contains("14 900 XOF", reference);
 
         JsonNode pending = overview(user, null);
         assertThat(pending.at("/plan/code").asText()).isEqualTo("FREE");
@@ -72,13 +72,13 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
         Instant periodStart = Instant.parse(paid.get("periodStart").asText());
         assertThat(periodStart).isAfterOrEqualTo(confirmedAfter);
         assertThat(Instant.parse(paid.get("periodEnd").asText()))
-                .isEqualTo(periodStart.atZone(ZoneOffset.UTC).plusMonths(1).toInstant());
+                .isEqualTo(periodStart.atZone(ZoneOffset.UTC).plusYears(1).toInstant());
         assertThat(mailer.lastSentTo(user.email()).orElseThrow().subject()).isEqualTo("ElysCard — Offre Pro activée");
 
         mockMvc.perform(get("/api/v1/subscriptions/me").with(as(user)))
                 .andExpect(jsonPath("$.plan.code").value("PRO"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.billingPeriod").value("MONTHLY"))
+                .andExpect(jsonPath("$.billingPeriod").value("YEARLY"))
                 .andExpect(jsonPath("$.cancelAtPeriodEnd").value(false))
                 .andExpect(jsonPath("$.currentPeriodEnd").value(paid.get("periodEnd").asText()))
                 .andExpect(jsonPath("$.limits.maxProfiles").value(3))
@@ -100,12 +100,14 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
     @Test
     void checkoutAcceptsOnlyPurchasablePersonalPlans() throws Exception {
         UserSummary user = createActiveUser();
-        checkoutRequest(user, null, "FREE", "MONTHLY", null).andExpect(status().isUnprocessableEntity())
+        checkoutRequest(user, null, "FREE", "YEARLY", null).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("PLAN_NOT_PURCHASABLE"));
-        checkoutRequest(user, null, "BUSINESS", "MONTHLY", 5).andExpect(status().isNotFound())
+        checkoutRequest(user, null, "BUSINESS", "YEARLY", 5).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PLAN_NOT_FOUND"));
-        checkoutRequest(user, null, "UNKNOWN", "MONTHLY", null).andExpect(status().isNotFound());
-        checkoutRequest(user, null, "PRO", "MONTHLY", 3).andExpect(jsonPath("$.code").value("SEATS_NOT_APPLICABLE"));
+        checkoutRequest(user, null, "UNKNOWN", "YEARLY", null).andExpect(status().isNotFound());
+        checkoutRequest(user, null, "PRO", "YEARLY", 3).andExpect(jsonPath("$.code").value("SEATS_NOT_APPLICABLE"));
+        checkoutRequest(user, null, "PRO", "MONTHLY", null).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("BILLING_PERIOD_NOT_OFFERED"));
         mockMvc.perform(post("/api/v1/subscriptions/me/checkout").with(as(user)).contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("planCode", "PRO"))))
                 .andExpect(status().isBadRequest());
@@ -115,9 +117,9 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
     @Test
     void aNewOrderReplacesThePendingOneAndOnlyPendingOrdersCanBeSettled() throws Exception {
         UserSummary user = createActiveUser();
-        JsonNode first = checkout(user, null, "PRO", "MONTHLY", null);
+        JsonNode first = checkout(user, null, "BASIC", "YEARLY", null);
         JsonNode second = checkout(user, null, "PRO", "YEARLY", null);
-        assertThat(second.get("amount").asLong()).isEqualTo(30000);
+        assertThat(second.get("amount").asLong()).isEqualTo(14900);
         mockMvc.perform(get("/api/v1/subscriptions/me/payments").with(as(user)))
                 .andExpect(jsonPath("$.content[0].id").value(second.get("id").asText()))
                 .andExpect(jsonPath("$.content[0].status").value("PENDING"))
@@ -134,38 +136,38 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
                 .andExpect(jsonPath("$.status").value("CANCELED"));
         confirmRequest(superAdmin(), second).andExpect(jsonPath("$.code").value("PAYMENT_NOT_PENDING"));
 
-        JsonNode late = checkout(user, null, "PRO", "MONTHLY", null);
+        JsonNode late = checkout(user, null, "PRO", "YEARLY", null);
         clock.advance(Duration.ofDays(8));
         assertThat(overview(user, null).get("pendingPayment")).isNull();
         mockMvc.perform(get("/api/v1/subscriptions/me/payments").with(as(user)))
                 .andExpect(jsonPath("$.content[0].status").value("EXPIRED"))
                 .andExpect(jsonPath("$.content[0].instructions").doesNotExist());
         confirmRequest(superAdmin(), late).andExpect(jsonPath("$.code").value("PAYMENT_NOT_PENDING"));
-        checkout(user, null, "PRO", "MONTHLY", null);
+        checkout(user, null, "PRO", "YEARLY", null);
     }
 
     @Test
     void renewalExtendsThePeriodAndAChangeIsCreditedForTheRemainingTime() throws Exception {
         UserSummary user = createActiveUser();
-        JsonNode first = confirm(checkout(user, null, "PRO", "MONTHLY", null));
+        JsonNode first = confirm(checkout(user, null, "BASIC", "YEARLY", null));
         Instant firstEnd = Instant.parse(first.get("periodEnd").asText());
 
         clock.advance(Duration.ofDays(10));
-        JsonNode renewal = checkout(user, null, "PRO", "MONTHLY", null);
+        JsonNode renewal = checkout(user, null, "BASIC", "YEARLY", null);
         assertThat(renewal.get("kind").asText()).isEqualTo("RENEWAL");
-        assertThat(renewal.get("amount").asLong()).isEqualTo(3000);
+        assertThat(renewal.get("amount").asLong()).isEqualTo(9900);
         JsonNode renewed = confirm(renewal);
         assertThat(Instant.parse(renewed.get("periodStart").asText())).isEqualTo(firstEnd);
-        Instant secondEnd = firstEnd.atZone(ZoneOffset.UTC).plusMonths(1).toInstant();
+        Instant secondEnd = firstEnd.atZone(ZoneOffset.UTC).plusYears(1).toInstant();
         assertThat(Instant.parse(renewed.get("periodEnd").asText())).isEqualTo(secondEnd);
 
         Instant start = Instant.parse(first.get("periodStart").asText());
-        long creditBefore = credit(6000, start, secondEnd, clock.instant().truncatedTo(ChronoUnit.MICROS));
-        JsonNode change = checkout(user, null, "PRO", "YEARLY", null);
-        long creditAfter = credit(6000, start, secondEnd, clock.instant().truncatedTo(ChronoUnit.MICROS));
+        long creditBefore = credit(19800, start, secondEnd, clock.instant().truncatedTo(ChronoUnit.MICROS));
+        JsonNode change = checkout(user, null, "ELITE", "YEARLY", null);
+        long creditAfter = credit(19800, start, secondEnd, clock.instant().truncatedTo(ChronoUnit.MICROS));
         assertThat(change.get("kind").asText()).isEqualTo("CHANGE");
         assertThat(change.get("credit").asLong()).isBetween(creditAfter, creditBefore).isPositive();
-        assertThat(change.get("amount").asLong()).isEqualTo(30000 - change.get("credit").asLong());
+        assertThat(change.get("amount").asLong()).isEqualTo(34900 - change.get("credit").asLong());
 
         JsonNode changed = confirm(change);
         Instant changeStart = Instant.parse(changed.get("periodStart").asText());
@@ -196,7 +198,7 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
                 .andExpect(jsonPath("$.code").value("SUBSCRIPTION_NOT_CANCELED"));
         mockMvc.perform(post("/api/v1/subscriptions/me/cancel").with(as(user))).andExpect(status().isOk());
 
-        clock.advance(Duration.ofDays(32));
+        clock.advance(Duration.ofDays(367));
         mockMvc.perform(get("/api/v1/subscriptions/me").with(as(user)))
                 .andExpect(jsonPath("$.plan.code").value("FREE"))
                 .andExpect(jsonPath("$.status").doesNotExist())
@@ -214,7 +216,7 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
         String profileId = idOf(createProfileRequest(user));
         idOf(createCardRequest(user, profileId));
 
-        clock.advance(Duration.ofDays(32));
+        clock.advance(Duration.ofDays(367));
         mockMvc.perform(get("/api/v1/subscriptions/me").with(as(user)))
                 .andExpect(jsonPath("$.plan.code").value("PRO"))
                 .andExpect(jsonPath("$.status").value("PAST_DUE"));
@@ -224,7 +226,7 @@ class PersonalSubscriptionIT extends SubscriptionTestSupport {
         mockMvc.perform(get("/api/v1/subscriptions/me").with(as(user)))
                 .andExpect(jsonPath("$.plan.code").value("FREE"));
         createCardRequest(user, profileId).andExpect(jsonPath("$.code").value("CARD_QUOTA_EXCEEDED"));
-        assertThat(checkout(user, null, "PRO", "MONTHLY", null).get("kind").asText()).isEqualTo("NEW");
+        assertThat(checkout(user, null, "PRO", "YEARLY", null).get("kind").asText()).isEqualTo("NEW");
     }
 
     @Test

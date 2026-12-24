@@ -75,6 +75,10 @@ public class CardOrder extends AuditableEntity {
     @Column(name = "total_amount", nullable = false, updatable = false)
     private long totalAmount;
 
+    /** Carte incluse dans une offre : support et livraison offerts, rien à régler. */
+    @Column(name = "included", nullable = false, updatable = false)
+    private boolean included;
+
     @Column(name = "currency", nullable = false, updatable = false)
     private String currency;
 
@@ -165,6 +169,24 @@ public class CardOrder extends AuditableEntity {
         this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt");
         this.status = CardOrderStatus.PENDING_PAYMENT;
         this.history.add(new OrderStatusChange(status, null, now, requestedBy));
+    }
+
+    /**
+     * Commande de la carte incluse dans une offre : une ligne à prix nul, livraison offerte. Elle est
+     * réglée aussitôt créée, sans prestataire de paiement.
+     */
+    public static CardOrder included(String reference, UUID userId, UUID organizationId, UUID requestedBy,
+            Fulfillment fulfillment, DeliveryZone zone, DeliveryDetails delivery, CardOrderItem item, Instant now,
+            Instant expiresAt) {
+        if (item.getUnitPrice() != 0) {
+            throw new IllegalArgumentException("An included card is free");
+        }
+        CardOrder order = new CardOrder(reference, userId, organizationId, requestedBy, fulfillment, zone, delivery,
+                List.of(item), now, expiresAt);
+        order.included = true;
+        order.deliveryFee = 0;
+        order.totalAmount = 0;
+        return order;
     }
 
     /** Statut effectif : une commande non réglée à son échéance est expirée. */
@@ -335,6 +357,10 @@ public class CardOrder extends AuditableEntity {
 
     public long getDeliveryFee() {
         return deliveryFee;
+    }
+
+    public boolean isIncluded() {
+        return included;
     }
 
     public long getTotalAmount() {

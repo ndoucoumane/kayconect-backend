@@ -14,9 +14,11 @@ import com.elyscard.physicalcards.domain.CardProduct;
 import com.elyscard.physicalcards.domain.DeliveryDetails;
 import com.elyscard.physicalcards.domain.DeliveryZone;
 import com.elyscard.physicalcards.domain.Fulfillment;
+import com.elyscard.physicalcards.domain.IncludedCardGrant;
 import com.elyscard.physicalcards.infrastructure.CardOrderRepository;
 import com.elyscard.physicalcards.infrastructure.CardProductRepository;
 import com.elyscard.physicalcards.infrastructure.DeliveryZoneRepository;
+import com.elyscard.physicalcards.infrastructure.IncludedCardGrantRepository;
 import com.elyscard.physicalcards.infrastructure.PhysicalCardRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -27,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -49,6 +52,8 @@ public class CardOrderService {
 
     private final CardOrderRepository orderRepository;
     private final CardProductRepository productRepository;
+    private final IncludedCardGrantRepository grantRepository;
+    private final OrderSettlement settlement;
     private final DeliveryZoneRepository zoneRepository;
     private final PhysicalCardRepository physicalCardRepository;
     private final StockService stockService;
@@ -62,12 +67,14 @@ public class CardOrderService {
     private final Clock clock;
 
     CardOrderService(CardOrderRepository orderRepository, CardProductRepository productRepository,
-            DeliveryZoneRepository zoneRepository, PhysicalCardRepository physicalCardRepository,
+            IncludedCardGrantRepository grantRepository, OrderSettlement settlement, DeliveryZoneRepository zoneRepository, PhysicalCardRepository physicalCardRepository,
             StockService stockService, CardOrderAccess access, CardDirectory cardDirectory,
             PaymentProviders paymentProviders, InvoiceService invoiceService, OrderMails mails,
             ApplicationEventPublisher eventPublisher, PhysicalCardsProperties properties, Clock clock) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
+        this.grantRepository = grantRepository;
+        this.settlement = settlement;
         this.zoneRepository = zoneRepository;
         this.physicalCardRepository = physicalCardRepository;
         this.stockService = stockService;
@@ -142,6 +149,69 @@ public class CardOrderService {
         if (provider.requiresManualConfirmation()) {
             eventPublisher.publishEvent(mails.manualPaymentPending(order));
         }
+        return details(order, now);
+    }
+
+    /** Carte incluse dans une offre, pas encore commandée. */
+    public record IncludedCard(UUID grantId, CardProduct product, String planName, Instant grantedAt) {
+    }
+
+    /**
+     * Commande d'une carte incluse : un exemplaire du support accordé, livraison offerte.
+     *
+     * @param deliveryZoneCode zone de livraison, requise pour une livraison seulement
+     */
+    public record IncludedOrderCommand(UUID organizationId, UUID digitalCardId, String printedName,
+            String printedTitle, Fulfillment fulfillment, String deliveryZoneCode, DeliveryDetails delivery) {
+    }
+
+    /**
+     * @param organizationId organisation cliente, ou {@code null} : cartes personnelles
+     */
+    public List<IncludedCard> includedCards(UUID organizationId) {
+        Customer customer = access.requireCustomer(organizationId);
+        List<IncludedCardGrant> grants = customer.isOrganization()
+                ? grantRepository.findByOrganizationIdAndOrderIdIsNullOrderByCreatedAtAsc(customer.organizationId())
+                : grantRepository.findByUserIdAndOrderIdIsNullOrderByCreatedAtAsc(customer.actorId());
+        Map<UUID, CardProduct> products = productRepository.findAllById(
+                grants.stream().map(IncludedCardGrant::getProductId).distinct().toList()).stream()
+                .collect(Collectors.toMap(CardProduct::getId, product -> product));
+        return grants.stream()
+                .map(grant -> new IncludedCard(grant.getId(), products.get(grant.getProductId()), grant.getPlanName(),
+                        grant.getCreatedAt()))
+                .toList();
+    }
+
+    /**
+     * Commande la carte incluse : réglée aussitôt (rien à payer), elle part en fabrication comme une
+     * commande payée. Le stock du support est réservé ; s'il manque, la carte reste à commander.
+     */
+    @Transactional
+    public CardOrderDetails placeIncluded(UUID grantId, IncludedOrderCommand command) {
+        Customer customer = access.requireCustomer(command.organizationId());
+        IncludedCardGrant grant = grantRepository.findLockedById(grantId)
+                .filter(found -> customer.isOrganization()
+                        ? customer.organizationId().equals(found.getOrganizationId())
+                        : customer.actorId().equals(found.getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("INCLUDED_CARD_NOT_FOUND",
+                        "Carte incluse introuvable."));
+        if (grant.getOrderId() != null) {
+            throw new BusinessRuleException("INCLUDED_CARD_ALREADY_ORDERED", "Cette carte incluse a déjà été commandée.");
+        }
+        DeliveryZone zone = resolveZone(command.fulfillment(), command.deliveryZoneCode());
+        Map<UUID, CardProduct> products = stockService.lockProducts(List.of(grant.getProductId()));
+        CardProduct product = products.get(grant.getProductId());
+        requireCustomerCard(customer, command.digitalCardId());
+
+        Instant now = now();
+        CardOrder order = orderRepository.saveAndFlush(CardOrder.included(uniqueReference(), customer.userId(),
+                customer.organizationId(), customer.actorId(), command.fulfillment(), zone, command.delivery(),
+                CardOrderItem.included(product, command.digitalCardId(), command.printedName(), command.printedTitle()),
+                now, now.plus(properties.paymentTtl())));
+        stockService.reserve(order, products);
+        settlement.settle(order, now, null, null);
+        grant.orderedWith(order.getId());
+        grantRepository.saveAndFlush(grant);
         return details(order, now);
     }
 

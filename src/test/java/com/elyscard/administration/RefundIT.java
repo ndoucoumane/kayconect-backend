@@ -84,7 +84,7 @@ class RefundIT extends PhysicalCardTestSupport {
         assertThat(overview.at("/plan/code").asText()).isEqualTo("FREE");
         JsonNode creditNote = ok(mockMvc.perform(get("/api/v1/invoices/{id}", refunded.get("creditNoteId").asText())
                 .with(as(subscriber))));
-        assertThat(creditNote.get("totalAmount").asLong()).isEqualTo(3000);
+        assertThat(creditNote.get("totalAmount").asLong()).isEqualTo(14900);
         assertThat(mailer.lastSentTo(subscriber.email()).orElseThrow().subject()).contains("Remboursement");
 
         refundPayment(admin, payment).andExpect(jsonPath("$.code").value("PAYMENT_NOT_REFUNDABLE"));
