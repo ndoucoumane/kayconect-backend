@@ -66,7 +66,7 @@ complète des tests (workflow « Release »).
 
 ```bash
 cd /opt/elyscard && git fetch --tags && git checkout vX.Y.Z
-docker compose -f docker-compose.prod.yml --env-file .env.prod exec backup backup.sh   # sauvegarde avant migration
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec backup sh -c '. /etc/backup.env && backup.sh'   # sauvegarde avant migration
 sed -i 's/^ELYSCARD_VERSION=.*/ELYSCARD_VERSION=X.Y.Z/' .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod pull app
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
